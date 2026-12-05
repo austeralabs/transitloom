@@ -1,0 +1,40 @@
+name: Broken or unsupported city feed
+description: Report a real GTFS or GTFS-RT feed that Transitloom rejects, mangles or cannot edit
+labels: ["feed-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every agency's GTFS has its own quirks. Sharing a real feed (or a small sample of it) helps make Transitloom work for more cities.
+
+  - type: input
+    id: agency
+    attributes:
+      label: City and agency
+      placeholder: e.g. İzmir — İZBAN
+    validations:
+      required: true
+
+  - type: input
+    id: url
+    attributes:
+      label: Feed URL (or attach a sample ZIP below)
+      placeholder: https://example.gov.tr/gtfs.zip
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens in Transitloom?
+      description: Say what you tried (check, edit, publish, live data) and what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings or technical details (optional)
+      description: Paste any validation code, sample row or error message shown on the Checks tab.
+    validations:
+      required: false

@@ -1,0 +1,428 @@
+# Transitloom
+
+**No city's buses should be missing from the map.**
+
+Riders plan their trips in Google Maps, Moovit, Apple Maps and similar apps. Those apps can only show a city's buses, trams and ferries when the city publishes its timetables as GTFS, and live times as GTFS-RT, at addresses they can read, correct and up to date, every day. Large agencies have teams for this. Most cities do not: their data sits in spreadsheets, goes stale, or never gets published, and riders see nothing.
+
+Transitloom gives any transit agency, however small, the means to do it well, on infrastructure it can own, read and run itself. It takes a city's GTFS from a file, an address or a blank page; checks it; lets staff correct it in a web panel; and keeps publishing it, with live data, at fixed addresses that Google Maps, Moovit and other apps read. Each city also gets a routing API with API keys, and a route preview in the panel shows riders' trips before they do.
+
+## Why Transitloom
+
+Good open tools exist for single steps: GTFS editors change files, the [MobilityData GTFS validator](https://github.com/MobilityData/gtfs-validator) reports problems, and trip planners such as [MOTIS](https://github.com/motis-project/motis) and OpenTripPlanner plan routes from data that is already good. An agency still has to join them up, host the result and keep it running. Transitloom is the whole path in one install:
+
+- **From raw file to public feed.** Upload, link or type in the data; Transitloom checks it with the MobilityData validator, applies corrections over the original file so the rest of the feed stays as the agency sent it, and serves stable `gtfs.zip` and `gtfs-rt` addresses.
+- **Nothing broken reaches riders.** Every publish is checked and tried on sample trips first. Data that fails stays out, the last good version stays live, and a release can be rolled back.
+- **It keeps running on its own.** Sources are refreshed every night, GTFS-RT is passed on with caching, and the panel and a webhook warn about expiring data, failing live feeds, disks and backups.
+- **Built for the people who run a city's transit.** The panel speaks in lines, stops and timetables rather than GTFS tables, and works in English and Turkish.
+- **One command to run it.** A single Ubuntu server with Docker is enough; a setup wizard takes a fresh install to its first published route.
+
+Transitloom does not plan networks or dispatch vehicles, and it does not compete with rider apps: it feeds them.
+
+## Open core, and our promise
+
+Transitloom is open core. Everything in this repository is under the [GNU Affero General Public License, version 3](LICENSE), except `ee/` and `web/src/panel/enterprise/`, which are under the Transitloom Enterprise License (see "License" below). A city can run the AGPL core in production for free, with no time limit: publishing, live data, refresh, editing, the route preview and the API all work without a license.
+
+**The core stays AGPL.** Code under the AGPL will not be relicensed, and features that are in the core today will not be moved behind the Enterprise License. Paid features are only those that larger installs need: more than one panel user, publish approval between them, the change history views, and more than one city on a server.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Run locally
+
+Requires Go 1.25 or newer, Node.js 22 and Docker. One command starts PostgreSQL, the server and the web app, and creates a demo city with an admin on the first run:
+
+```bash
+scripts/dev.sh
+```
+
+The panel is then at http://127.0.0.1:5173/panel.html; the sign-in and the demo city's API key are in `.data/dev-credentials.txt`. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code is laid out.
+
+On its first run, `scripts/dev.sh` also downloads MOTIS 2.11.4 for your machine (macOS arm64, or Linux amd64 or arm64) into `.data/motis`. The GTFS validator runs with Java when `GTFS_VALIDATOR_JAR` points to its jar, and otherwise through its Docker image. Docker is still needed for PostgreSQL.
+
+To do the same steps by hand, from the repository root:
+
+```bash
+docker compose up -d --wait
+export TRANSITLOOM_DATABASE_URL=postgres://transitloom:transitloom_dev@127.0.0.1:5433/transitloom
+export TRANSITLOOM_DATA_DIR=$PWD/.data
+export TRANSITLOOM_LISTEN=127.0.0.1:5090
+export TRANSITLOOM_VALIDATOR_SCRIPT=$PWD/scripts/gtfs-validator.sh
+export TRANSITLOOM_MOTIS_DIR=$PWD/.data/motis   # scripts/dev.sh downloads MOTIS here
+go run ./cmd/transitloom migrate
+```
+
+Create a city and its first admin. Each command prints its result once: the API key, and the admin's password.
+
+```bash
+go run ./cmd/transitloom city-create "Demo" http://localhost:8080 Bus,Subway,Tram,Rail
+go run ./cmd/transitloom user-create "Demo" admin@example.com
+# Later, to change the package. Modes: Bus, Subway, Tram, Rail, Ferry, Funicular, AerialLift, Other (monorails)
+go run ./cmd/transitloom city-set-modes "Demo" Bus,Subway,Tram,Rail,Funicular
+```
+
+Start the server:
+
+```bash
+go run ./cmd/transitloom serve
+```
+
+`go run ./cmd/transitloom help` lists every command with its arguments.
+
+## Run on a server
+
+Requires a Linux server running Ubuntu, with ports 80 and 443 reaching it. The server is one container, from the `transitloom` image, next to PostgreSQL. It serves the API, the panel, the web pages and HTTPS itself. Port 80 answers the Let's Encrypt challenge and redirects everything else to HTTPS, and certificates come from Let's Encrypt on the first visit. The server gzip-compresses its responses.
+
+Install with one command, as root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/install.sh | sudo bash
+```
+
+The script checks the server and asks for the domain the city's panel will use. Leave it empty to start on the server's IP address: the link then opens on port 8081 over plain HTTP, so keep that port inside the institution's network and bind a domain from the panel afterwards. If Docker is missing, it asks before installing `docker.io` and `docker-compose-v2` with apt. It keeps everything in `/opt/transitloom`: `compose.yaml`, and `.env`, which holds the generated passwords and is readable by root only. Feeds, maps and releases go to `/var/lib/transitloom`, which is owned by uid 10001: the container runs as a non-root user with that id. At the end it prints the setup wizard's link, with its token.
+
+Run the same command again to update. It fetches the current `compose.yaml`, pulls the image and restarts the services, and keeps `.env`. To install a release, or to run without questions, set `TRANSITLOOM_VERSION` or `TRANSITLOOM_HOST` before the command, for example `curl -fsSL https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=harita.example.com bash`.
+
+Releases are not published yet, so this install cannot work until the maintainer has done two things. Push a version tag such as `v0.1.0` (`git tag v0.1.0 && git push origin v0.1.0`); the tag runs `.github/workflows/release.yml`, which publishes the image to GitHub Container Registry. Make the package public there.
+
+The settings are in `/opt/transitloom/.env`; `deploy/.env.example` describes each one. The server's own settings use `TRANSITLOOM_` names, which `internal/platform/config/config.go` lists, such as `TRANSITLOOM_SITE_HOST`, `TRANSITLOOM_SETUP_TOKEN`, `TRANSITLOOM_REFRESH_AT`, `TRANSITLOOM_ALERT_WEBHOOK` and `TRANSITLOOM_HEARTBEAT_URL`. The settings on the host keep their names: `POSTGRES_PASSWORD`, `DATA_DIR`, `TZ`, `HTTP_PORT`, `HTTPS_PORT`, `PROXY_PORT`, the `BACKUP_` settings, `TRANSITLOOM_VERSION` and `TRANSITLOOM_IMAGE`. `deploy/compose.yaml` maps `HTTP_PORT` (80 by default) to the server's port 8000, which answers the Let's Encrypt challenge and redirects to HTTPS, `HTTPS_PORT` (443 by default) to 8443, and `PROXY_PORT` (`127.0.0.1:8081` by default) to 8080, which is plain HTTP. Inside the container the data folder is always `/data`. Installers normally do not change these ports.
+
+To install by hand, if you cannot pipe a script:
+
+```bash
+cd deploy
+cp .env.example .env   # fill in the password and data directory, which must be owned by 10001:10001
+docker compose up -d --build   # builds the image from this checkout; without --build, Compose pulls the released one
+```
+
+Create the city. Its API key is printed once; API customers send it as `X-Api-Key`.
+
+```bash
+docker compose exec api transitloom city-create "Demo" http://unused Bus,Subway,Tram
+docker compose exec api transitloom user-create "Demo" admin@example.com
+```
+
+Without a license a server holds one city and one panel user, which is the first admin created here; see "License" for what else needs one.
+
+Register the city's host name, such as `harita.example.com`. Its DNS record must already point at this server. The server gets a certificate from Let's Encrypt on the first visit, and only for hosts registered this way. The host serves no public page: `/` leads to the panel's sign-in, and `/v1` on it needs a key or a panel session like anywhere else.
+
+```bash
+docker compose exec api transitloom city-set-host "Demo" harita.example.com
+```
+
+Files given to `feed-check` and `publish` must be inside `DATA_DIR`. Inside the container that folder is `/data`, so give paths under `/data`:
+
+```bash
+docker compose exec api transitloom feed-check "Demo" "Bus" /data/in/bus.zip
+docker compose exec api transitloom publish "Demo" /data/in/area.osm.pbf
+```
+
+To update, run `git pull` and `docker compose up -d --build`. Back up `DATA_DIR` and the `postgres-data` volume.
+
+Each MOTIS engine is a process of its own inside the container, started by `transitloom engine run`, a small supervisor that restarts it if it crashes. When the server starts, and every minute after that, it starts the engine of each active release again from the data that engine imported, so engines come back after a container restart. Engines listen only on 127.0.0.1 inside the container, and the server does not need the Docker socket. `TRANSITLOOM_MOTIS_DIR` is the folder with the `motis` program and its `tiles-profiles` (`/opt/motis` in the image). The server applies database migrations itself when it starts. Restarting or upgrading the server container briefly interrupts routing until the engines have loaded again, which takes seconds for a small city. The base map still comes from OpenFreeMap, so panel users' browsers need to reach it.
+
+### Setup wizard
+
+The installer prints a link with its token; the same token is in `.env` as `TRANSITLOOM_SETUP_TOKEN`. The wizard asks for the country and city, starts preparing the map in the background, and meanwhile creates the first admin with a password they choose. When the map is ready it closes itself and opens the panel, where agencies are added with **Add agency**.
+
+What the wizard sends, and where:
+
+- The city search sends the typed name and country to OpenStreetMap's Nominatim service.
+- The map comes from Geofabrik (`download.geofabrik.de`): the smallest region holding the city, or the address given under "Advanced". The city's area is cut out here, and the file is removed afterwards.
+
+### Bind a domain
+
+On a self-hosted install, an `admin` binds a domain in the panel under **Domain**. Point its DNS record at the server first. A certificate comes from Let's Encrypt, which needs ports 80 and 443 open; the old address stays until the new one answers over HTTPS. A server off the internet uploads its own certificate on the same screen. The feed addresses given to Google and Moovit depend on the domain, and on an IP address there are none. Afterwards close the first-run port, so port 8081 listens on 127.0.0.1 only: `sed -i '/^PROXY_PORT=/d' .env && docker compose up -d`.
+
+### Backup and restore
+
+The installer puts `backup.sh` and `restore.sh` in `/opt/transitloom` and schedules `backup.sh` every night at 03:30 (`/etc/cron.d/transitloom-backup`, log in `backup.log`). Each run writes one encrypted file, `transitloom-YYYYMMDD-HHMMSS.tl.enc`, to `BACKUP_DIR` (`/var/lib/transitloom-backups` after an install), mode 600. It holds a dump of the database, everything in `DATA_DIR` except what each engine imported (`releases/*/data`), the map copy, and the temporary `maps/source.osm.pbf` and `maps/upload.zip`, and a copy of `.env`. A release's published feed files are kept. The newest `BACKUP_KEEP` (14) files are kept, and `last-success` records the time of the last complete run. A backup is checked by reading it back before it is accepted. Run one by hand with `cd /opt/transitloom && ./backup.sh`.
+
+The passphrase is `BACKUP_PASSPHRASE` in `.env`, and the installer shows it once. Keep a copy somewhere other than this server: a backup cannot be opened without it, and a copy in `.env` is lost with the server.
+
+Set `BACKUP_REMOTE` in `.env` to an rsync-over-ssh target such as `yedek@host:/yol/`, and each backup is also copied there. Cron cannot answer a password prompt, so the server needs a key that logs in without one. Without `BACKUP_REMOTE` a backup stays on the same server, and does not survive losing it. A failed copy makes the run exit with an error, and the local file is kept.
+
+To restore on a new server, install Docker first, then fetch the files and run the restore. Do not run the installer there first: the restore brings its own `.env`, so the database and the settings match.
+
+```bash
+apt-get install -y docker.io docker-compose-v2
+mkdir -p /opt/transitloom && cd /opt/transitloom
+curl -fsSLO https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/backup.sh
+curl -fsSLO https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/restore.sh
+chmod 700 backup.sh restore.sh
+# Copy the backup file here first, for example with scp.
+./restore.sh transitloom-20261104-033000.tl.enc
+```
+
+`restore.sh` asks for the passphrase, or reads `BACKUP_PASSPHRASE` if it is set. Before anything changes, it decrypts the archive, checks that it is complete and that its database dump is readable, and stops if the passphrase is wrong or the file is damaged. It then lists what will be replaced and asks for `RESTORE` typed on the terminal; without a terminal, set `TRANSITLOOM_RESTORE_CONFIRM='RESTORE'` to go ahead. The database is dropped and loaded again, and `DATA_DIR` is replaced, with its owner set back to 10001:10001; the old directory stays beside it as `DATA_DIR.onceki-<time>`, to delete by hand once the restore is confirmed. If `.env` already exists, it is kept, and a different `POSTGRES_PASSWORD` in the backup is reported.
+
+The backup does not contain the engines, so after the restore the cities' routes are down until they are rebuilt. The restore does this itself with `docker compose exec api transitloom republish-all`, which rebuilds every city's engine from exactly the data it was running, so a city that had been rolled back stays on that data and stays held. It prints one line per city, and exits 2 if any failed.
+
+A backup may run while a publish is in progress, and it is still usable, because of the order in which it reads things. The database is dumped first and the files second. Every feed file and map the dump refers to was written before the dump's record of it was committed, and the application never deletes accepted feed files, so those files are in the archive. What can be missing is a superseded release's folder under `releases/`: it is removed about 35 seconds after the switch, and a publish that started after the dump is not in the dump at all. Those folders are only working space for the engines, which a restore rebuilds, so they do not matter. The dump may also fall between a city's switch to its new engine and the update of its release record; `republish-all` settles that. The one file overwritten in place is a city's map, when the setup wizard prepares it again, so do not run the wizard while a backup is running.
+
+### Your own certificate or proxy
+
+The server gets certificates from Let's Encrypt by default. An institution that must use its own certificate, or whose CAA record blocks Let's Encrypt, can install its own certificate, or put its own proxy in front.
+
+To install a certificate, copy the certificate chain (leaf first) and its unencrypted private key into `DATA_DIR` (`/var/lib/transitloom` on the host), then run this in `/opt/transitloom`:
+
+```bash
+docker compose exec api transitloom cert-install <city> /data/cert.pem /data/key.pem
+```
+
+`<city>` is the city's name, as given to `city-create`. Delete the two copies from `DATA_DIR` afterwards. The command runs the same checks as the panel: the key must match the certificate, the certificate must not have expired, it must cover the city's domain, it must not be a wildcard (`*.`) certificate, and the chain must be complete. The certificate and key are written together to `DATA_DIR/certs/site.pem` with mode 600, so they are in the nightly encrypted backups. It takes effect on the next connection, without a restart. To go back to automatic certificates, run `docker compose exec api transitloom cert-remove <city>`; automatic certificates are used again at once.
+
+Nothing renews an installed certificate. The institution renews it and runs `cert-install` again. The panel and the alert webhook warn at 30, 14 and 7 days before expiry, and when it has expired.
+
+To use a proxy, the proxy holds the certificate and forwards plain HTTP to port 8081 on this server (`PROXY_PORT`, `127.0.0.1:8081` by default). The proxy must keep the `Host` header as the registered address and send `X-Forwarded-Proto: https`. Anything that reaches port 8081 directly bypasses TLS, so only the proxy may reach it. After changing `.env`, run `docker compose up -d` to apply it.
+
+## License
+
+Transitloom is open core. Everything in this repository is under the GNU Affero General Public License, version 3 only, except `ee/` and `web/src/panel/enterprise/`, which are under the Transitloom Enterprise License. The root `LICENSE` file says which is which, and each of those folders holds its own `LICENSE`. The Enterprise code may be used in production only with a Transitloom license; developing and testing with it are free.
+
+A self-hosted install runs without a license: publishing GTFS and GTFS-RT, the nightly refresh, the panel's editing and route preview, and the API with keys at the city's own request limit. These need a license, and one license unlocks all of them:
+
+- More than one panel user, and the publish approval workflow between agency editors and city administrators. The command line and the setup wizard create only a city's first admin; everyone after is added on the panel's Users page.
+- The panel's history views, for a feed and for accounts. Changes are recorded without a license, so a license shows the earlier ones too.
+- More than one city on a server.
+
+Without a license, these features answer 403 Forbidden.
+
+Licenses are signed tokens that are checked offline. Install one with the line Transitloom sent you, or on the panel's License screen:
+
+```bash
+docker compose exec api transitloom license-install "<license line>"
+```
+
+A license keeps everything open for 14 days after it expires, after which the licensed features close again; users already added keep working, and admins can still change, disable and reset them.
+
+## API
+
+Requests need the header `X-Api-Key`. The panel's route preview sends none: a signed-in panel session stands in for it, for that user's city. A city's host name alone lets nothing through.
+
+`GET /v1/info` returns the city's name, the modes of its package, those the running engine has data for (`availableModes`), its request limit and where its map should open.
+
+`GET /v1/places?q=konak` searches stops, addresses and places, at most 8. Each has a `type` (`stop`, `address` or `place`), `name`, `area`, `modes`, `latitude` and `longitude`. `q` must be 2 to 200 characters. Searches count toward the request limit.
+
+`GET /v1/plan` finds routes:
+
+| Parameter | Required | Example |
+|---|---|---|
+| `from`, `to` | Yes | `38.4189,27.1287` (latitude,longitude) |
+| `time` | No, defaults to now | `2026-11-03T05:00:00Z` |
+| `modes` | No, defaults to the whole package | `bus,subway` |
+
+Valid modes: `Bus`, `Subway`, `Tram`, `Rail`, `Ferry`.
+
+The response has `itineraries`, which use transit, and `direct`, which are walking-only options. Times are UTC. An itinerary contains:
+
+```json
+{
+  "departure": "2026-11-03T05:08:00Z",
+  "arrival": "2026-11-03T05:28:00Z",
+  "durationSeconds": 1200,
+  "transfers": 0,
+  "legs": [
+    {
+      "mode": "subway",
+      "departure": "2026-11-03T05:08:00Z",
+      "arrival": "2026-11-03T05:28:00Z",
+      "durationSeconds": 1200,
+      "distanceMeters": null,
+      "from": { "name": "Fahrettin Altay", "latitude": 38.3953, "longitude": 27.0698 },
+      "to": { "name": "Halkapınar", "latitude": 38.435, "longitude": 27.1686 },
+      "line": { "name": "M1", "longName": null, "headsign": "Evka - 3", "agency": "METRO" },
+      "intermediateStops": [
+        { "name": "Konak", "latitude": 38.4189, "longitude": 27.1287, "arrival": "2026-11-03T05:18:00Z", "departure": "2026-11-03T05:19:00Z" }
+      ],
+      "geometry": { "polyline": "...", "precision": 6 },
+      "realtime": false,
+      "scheduledDeparture": "2026-11-03T05:08:00Z",
+      "scheduledArrival": "2026-11-03T05:28:00Z",
+      "cancelled": false,
+      "alerts": []
+    }
+  ]
+}
+```
+
+`mode` is `walk`, `bus`, `subway`, `tram`, `rail`, `ferry` or `other`. `line` is null when walking, and a place's `name` is null for the trip's own start and end points. When `realtime` is true, `departure` and `arrival` are live times and the `scheduled` ones are the timetable's; otherwise they are equal. `cancelled` is true for a cancelled trip, and `alerts` lists service alerts on the leg, each with a `title` and `description` that may be null. Changing or removing a field needs a new API version.
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid coordinates or unknown mode |
+| 401 | Missing or invalid API key |
+| 403 | Mode is not in the city's package |
+| 429 | Over the city's request limit; see the `Retry-After` header |
+| 502 | The routing engine failed or is unreachable |
+
+## Route preview
+
+The panel's **Route preview** screen tries routes on the city's published data, with two typed places or points on the map, on desktop and phone. There is no public rider page. It is the same screen as `web/src/App.tsx`, opened inside the panel, and its `/v1` requests carry the panel's session cookie instead of a key. Requires Node.js and a city that has been published.
+
+```bash
+cd web
+npm install
+cp .env.example .env.local
+```
+
+Start the server as above, then:
+
+```bash
+npm run dev
+```
+
+Open `/panel.html` and sign in. A key put in `.env.local` is added by Vite's server when forwarding `/v1`, so it never reaches the browser; without one, the session is used. On a server, `/v1` goes straight to the server, which adds no key. The base map comes from the free OpenFreeMap service.
+
+Every surface follows the system theme and starts in English until the visitor chooses; both choices are remembered in the browser. Brand decisions are in `web/BRAND.md`. The public documentation is `docs.html`, written in `web/src/docs/content.tsx` in both languages; keep it in step with this file. English is the source text. `web/src/i18n.tr.ts` holds the Turkish, including the Turkish for the server's messages in its `server` table; `npm test` fails if a text or a server message has no translation.
+
+## Data panel
+
+Open `/panel.html` on the web server. It starts on an overview that says what is waiting to be published and what each agency's data needs. A feed opens on its lines, each shown as its stops and when it runs, like "weekdays, 06:00 to 23:00, every 15 minutes", worked out from the trips behind it. Changing a time range only touches the trips that actually change. A new line takes a name, stops picked from a list or the map, an end-to-end duration and its days and times: the trips are generated, in both directions if asked, with the stops in between timed by distance. A ferry can be marked as taking cars, which riders see on their route. A ring line returns to its first stop and runs one way, and its laps are chained by vehicle so that a rider can stay on past the end of a lap. Individual trips can still be opened and corrected, service dates are on their own tab, and stops can carry the number on their sign. A feed whose source never gave a readable file can be started empty and entered by hand.
+
+It signs in with email and password. An `admin` sees every feed of the city and can publish; an `editor` corrects only the feeds it is given, such as one agency's. Adding people, changing what they can reach, resetting passwords and disabling accounts is done on the panel's Users page, which needs a license (see "License"). The page is also how an admin keeps the city from losing its last admin: it cannot disable its own account. Each new password is shown once for handing over, and the user can then change it. The first admin of a city comes from the command line, which creates only that first admin. The command line can also reset passwords and disable accounts:
+
+```bash
+go run ./cmd/transitloom user-create "Demo" admin@example.com
+go run ./cmd/transitloom user-reset-password otobus@example.com
+go run ./cmd/transitloom user-disable otobus@example.com
+```
+
+On a server, use `docker compose exec api transitloom` in place of `go run ./cmd/transitloom`, from `/opt/transitloom`.
+
+Five wrong passwords lock an account for 15 minutes. Every change is recorded with who made it, on the feed's history tab or, for accounts, on the Users page; showing them needs a license.
+
+An `admin` adds an agency from the panel with **Add agency**, from a GTFS address (read again by the nightly refresh), an uploaded file, or empty for entry by hand. The address must be public, including any redirect. The data is checked at once and reaches the public addresses at the next publish. A mode outside the city's package is reported at publish.
+
+Corrections are stored apart from the original file and applied over it, so everything else in the feed is kept. People only save and publish: publishing checks whatever changed first, and a feed that fails stays as it was published and is reported, without holding up the others. Editors, who cannot publish, can run the check themselves. The first publish needs a map, which only the command line can give (see "Publish to the routing engine"). After that the panel can publish.
+
+Published corrections and automatic repairs made in the panel (removing broken trip records or fixing backward and incomplete stop times) are re-applied automatically when `refresh-all` fetches a newer file from the source; while a feed has unpublished draft edits waiting in the panel, its source refresh waits until an admin publishes or drops them. Dropping a feed's corrections returns it to the source as it is, and earlier corrected builds are never published again.
+
+## Check GTFS feeds
+
+Each check downloads a feed, runs the official [MobilityData validator](https://github.com/MobilityData/gtfs-validator) and records the result. A feed is rejected if it has validation errors, has no service in the next 7 days, or cannot be validated at all. Files the validator could read are kept, so rejected ones can be corrected in the data panel, but only accepted files get published.
+
+Run these from the repository root. The source can be a URL or a local path. The exit code is 0 when accepted and 2 when rejected.
+
+```bash
+go run ./cmd/transitloom feed-check "Demo" "Bus" https://example.com/gtfs.zip
+```
+
+Print a quality report in Markdown, with the latest result of each feed:
+
+```bash
+go run ./cmd/transitloom feed-report "Demo"
+```
+
+## Publish to the routing engine
+
+`publish` builds a new MOTIS engine from each feed's latest accepted file and a map of the area in OpenStreetMap format. The first publish of a city records the map to use, so it is done from the command line. The exit code is 0 on success and 2 on failure.
+
+```bash
+go run ./cmd/transitloom publish "Demo" /path/to/area.osm.pbf
+```
+
+1. A rejected newer file never replaces an accepted one. Feeds with no usable file are left out and listed in the output.
+2. The new engine must load the data and find real routes for every published feed.
+3. Only then does the city switch to it. Any failure leaves the city on its current engine.
+4. The previous engine is removed after requests in flight have had time to finish.
+
+The validator and the engines run inside the server image: the MobilityData validator is a Java program, and each MOTIS engine is a process of its own, supervised as described under "Run on a server". `TRANSITLOOM_DATA_DIR` sets the persistent directory for feeds, maps and releases (`/data` in the container).
+
+To go back to the previous release, use the panel or:
+
+```bash
+go run ./cmd/transitloom rollback "Demo"
+```
+
+This rebuilds the exact earlier data with the same checks as any publish. Scheduled refreshes then stop publishing, as they would bring the bad data straight back, and raise an alert until someone publishes by hand. Rolling back again goes further back.
+
+## Live data
+
+Each feed supports three live-data sources on the panel's **Live data** tab, alone or combined:
+
+- **Passenger alerts:** operators can publish immediate service alerts (delays, detours, suspended or modified service) for the whole agency, a line or a stop, with an optional end time. Alerts appear at once on `/v1/plan` legs and as GTFS-RT `Alert` entities on `/feeds/<feed id>/gtfs-rt` without rebuilding the routing engine.
+- **Vehicle GPS bridge (`POST /v1/realtime/<feed id>/vehicles`):** agencies without an existing GTFS-RT server can push raw vehicle coordinates (`id`, `latitude`, `longitude`, optional `line` or `tripId`, `bearing`, `speed`, `timestamp`) authenticated with `X-Vehicle-Key`, the feed's own vehicle key that an `admin` or the feed's editor creates on the **Live data** tab. The key is shown once; a new one replaces the old at once. The city's API key is not accepted, so API customers can read routes but never write positions. Transitloom matches each vehicle to an active scheduled trip in the published GTFS, estimates stop-time delays and serves standard GTFS-RT v2.0 `VehiclePosition` and `TripUpdate` entities for 5 minutes after each report.
+- **External GTFS-RT address:** a feed can also point to an upstream GTFS-RT URL, read by the routing engine at publish time (publish from the panel to apply a URL change to the engine at once). Trip IDs in the upstream feed must match the published GTFS. When an upstream URL is unreachable, the engine falls back to scheduled times until it answers again; treat engine logs as secret if the URL carries an access key.
+
+## Feed addresses
+
+Each agency in the running release is served on the city's registered host, with no key:
+
+- `GET /feeds/<feed id>/gtfs.zip`: the GTFS file the running engine was built from, with the panel's corrections. It has an `ETag` and answers range requests.
+- `GET /feeds/<feed id>/gtfs-rt`: the agency's GTFS-RT v2.0 feed. When an external GTFS-RT URL is set, Transitloom caches upstream responses for 15 seconds (re-checking that the host resolves to a public address) and appends any active panel alerts and GPS-matched vehicles; when no external URL is set, Transitloom synthesizes the GTFS-RT feed directly from active panel alerts and live vehicles (or answers 404 when neither is active).
+
+On another host, for a feed that is not published, or for an unknown id, both answer 404. The panel's overview lists the addresses of the published feeds; give them to Google Maps, Moovit and other apps. `/feeds/*` is served by the server itself.
+
+## Keep data current
+
+`refresh-all` re-checks every feed of every published city from its last source. It publishes only if the accepted data changed or the engine is over 30 days old, and it keeps the running engine if anything fails. The exit code is 0 when all cities are fine, 2 otherwise.
+
+```bash
+go run ./cmd/transitloom refresh-all
+```
+
+Cities must be published once by hand first, which also records the map to use.
+
+To run it every night inside the server, set `TRANSITLOOM_REFRESH_AT` to a local time such as `04:00`. On a server it is set as `TRANSITLOOM_REFRESH_AT` in `.env`. It is off when empty.
+
+Each refresh stores alerts when a source is rejected, published data ends within 14 days, no valid data is left, or publishing fails. City admins see them in the data panel. Set `TRANSITLOOM_ALERT_WEBHOOK` (in `.env` on a server) to also get them on a webhook, which receives a JSON `text` field as Slack and similar tools expect.
+
+## Monitoring
+
+The server checks itself every minute. `/livez` answers while the process runs, and `/healthz` only while the database answers too. It asks each city's engine for its map, which three failed checks in a row report as down, and reads each engine's `/metrics` for a city whose feeds have a live-data address, which ten checks in a row with trips running and no live times report. It also checks the disk that holds `DATA_DIR` (under 10 percent or 5 GB free), and the backup marker `DATA_DIR/last-backup`, which `backup.sh` writes after each complete backup (more than 26 hours old is reported). Each problem alerts once when it starts and once when it ends. Only one server copy runs a check at a time. An installed certificate is checked too, and warns at 30, 14 and 7 days before it expires and when it has expired.
+
+Alerts go to the panel and to `TRANSITLOOM_ALERT_WEBHOOK`; without it, they show only in the panel. Disk, backup and certificate alerts are labelled "Server". The panel's "System status" block shows the same state for the city's admin.
+
+`TRANSITLOOM_HEARTBEAT_URL` is pinged after each check, so an outside service can report when the whole server is gone. Nothing on the server can report that itself, so also point an outside uptime check at `https://<site>/healthz`, which answers 503 when the database does not. A failed backup is noticed within about a day.
+
+## Limits
+
+Each city may make 600 requests per minute by default. To change this:
+
+```bash
+go run ./cmd/transitloom city-set-limit "Demo" 1200
+```
+
+## Replace an API key
+
+The new key is printed once and the old one stops working immediately.
+
+```bash
+go run ./cmd/transitloom city-rotate-key "Demo"
+```
+
+## Tests
+
+Run the server's tests from the repository root:
+
+```bash
+go test ./...
+```
+
+Database tests run when `TRANSITLOOM_TEST_DATABASE_URL` points at a PostgreSQL server. Any database user that may create databases will do. To start one with Docker:
+
+```bash
+docker run -d --name transitloom-gotest -e POSTGRES_PASSWORD=test -p 5434:5432 postgres:18-alpine
+TRANSITLOOM_TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:5434/postgres go test ./...
+```
+
+The web app's tests, lint and build:
+
+```bash
+npm --prefix web test
+npm --prefix web run lint
+npm --prefix web run build
+```
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `cmd/transitloom` | The server and its command line: `serve`, `migrate`, `help` and the administration commands |
+| `internal` | The server's modules, one per folder; [internal/README.md](internal/README.md) has the code conventions |
+| `ee` | Enterprise features: users, history and publish approval |
+| `web` | The data panel with its route preview, the setup wizard, the docs and the landing page |
+| `deploy` | Single-server install, backup and restore scripts, and the Compose file |
+| `scripts` | The validator script, and `dev.sh` for development |
+| `Dockerfile` | Builds the server image |
+| `reports` | Generated data quality reports |

@@ -1,0 +1,12 @@
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!ee/
+!scripts/
+!web/
+web/node_modules
+web/dist
+web/.env*
+internal/site/dist

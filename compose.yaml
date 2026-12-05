@@ -1,0 +1,15 @@
+# Local development only.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: transitloom
+      POSTGRES_USER: transitloom
+      POSTGRES_PASSWORD: transitloom_dev
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - dev-data:/var/lib/postgresql
+
+volumes:
+  dev-data:

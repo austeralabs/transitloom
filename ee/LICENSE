@@ -1,0 +1,43 @@
+Transitloom Enterprise License
+
+Copyright (c) 2026 Mert Güney
+
+This license covers every file in the folder that holds this file and in its
+subfolders (the "Enterprise Software"). It is not the GNU Affero General
+Public License that covers the rest of the Transitloom repository.
+
+1. Production use needs a license. You may run the Enterprise Software in
+   production only while you hold a valid Transitloom license issued by the
+   copyright holder, and only within the cities, features and term that
+   license names. "Production" means any use other than developing or
+   testing Transitloom itself.
+
+2. Development and testing are free. Without a license you may read, copy,
+   change and run the Enterprise Software for developing and testing only.
+
+3. Changes. You may change the Enterprise Software and offer your changes to
+   the copyright holder. Changed copies stay under this license, and the
+   copyright holder keeps all rights in the Enterprise Software and any
+   changes you offer.
+
+4. Limits. You may not:
+   - remove, disable or work around the license checks of the Enterprise
+     Software, or the notices in it;
+   - sell, rent, sublicense or otherwise hand the Enterprise Software, or a
+     changed copy, to anyone else for their production use, except as part
+     of an unchanged copy of the Transitloom repository whose recipients
+     are bound by this license.
+
+5. End. This license ends at once for anyone who breaks it. Sections 4 to 7
+   survive its end.
+
+6. Other components. Third-party components used by the Enterprise
+   Software keep their own licenses.
+
+7. No warranty. The Enterprise Software is provided "as is", without
+   warranty of any kind, express or implied, including fitness for a
+   particular purpose and non-infringement. In no event is the copyright
+   holder liable for any claim, damages or other liability arising from the
+   Enterprise Software or its use, to the extent the law allows.
+
+For a license, contact the copyright holder through the Transitloom website.

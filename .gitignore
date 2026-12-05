@@ -1,0 +1,11 @@
+.data/
+__pycache__/
+.DS_Store
+.claude/
+deploy/.env
+
+# Internal notes; kept on this machine, not published.
+reports/
+# The Docker build copies web/dist here for the server to embed.
+internal/site/dist/*
+!internal/site/dist/.gitkeep

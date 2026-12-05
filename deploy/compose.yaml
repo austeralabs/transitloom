@@ -1,0 +1,57 @@
+# Runs Transitloom on a server. Copy .env.example to .env and see "Run on a server" in the README.
+name: transitloom-server
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: transitloom
+      POSTGRES_USER: transitloom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during first-time setup Postgres answers only on its Unix socket.
+      test: pg_isready -h 127.0.0.1 -U transitloom -d transitloom
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  # The server: API, web pages, HTTPS, and the MOTIS engines it starts as processes of its own.
+  api:
+    # The prebuilt image is pulled on a server; `up --build` in the repo builds it instead.
+    image: ${TRANSITLOOM_IMAGE:-ghcr.io/mertguney/transitloom}:${TRANSITLOOM_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Reaps the engines' processes once they stop.
+    init: true
+    environment:
+      TRANSITLOOM_DATABASE_URL: postgres://transitloom:${POSTGRES_PASSWORD:?}@postgres:5432/transitloom
+      TRANSITLOOM_SITE_HOST: ${TRANSITLOOM_SITE_HOST:-}
+      TRANSITLOOM_SETUP_TOKEN: ${TRANSITLOOM_SETUP_TOKEN:-}
+      TRANSITLOOM_REFRESH_AT: ${TRANSITLOOM_REFRESH_AT:-}
+      # Health checks and alerts; see "Monitoring" in the README. backup.sh writes DATA_DIR/last-backup.
+      TRANSITLOOM_ALERT_WEBHOOK: ${TRANSITLOOM_ALERT_WEBHOOK:-}
+      TRANSITLOOM_HEARTBEAT_URL: ${TRANSITLOOM_HEARTBEAT_URL:-}
+      # HTTPS with an automatic or the institution's own certificate; the redirect port answers Let's Encrypt.
+      TRANSITLOOM_HTTPS_LISTEN: ":8443"
+      TRANSITLOOM_REDIRECT_LISTEN: ":8000"
+      TRANSITLOOM_CERTIFICATE_FILE: /data/certs/site.pem
+      TZ: ${TZ:-UTC}
+    volumes:
+      # Owned by user 10001, which the server runs as.
+      - ${DATA_DIR:?}:/data
+    ports:
+      - ${HTTP_PORT:-80}:8000
+      - ${HTTPS_PORT:-443}:8443
+      # Plain HTTP for the institution's own proxy, or the first run on the IP address; see the README.
+      - ${PROXY_PORT:-127.0.0.1:8081}:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

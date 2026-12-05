@@ -1,0 +1,225 @@
+package realtime
+
+import (
+	"encoding/binary"
+	"math"
+	"strings"
+	"time"
+)
+
+// WriteFeedMessage returns a full GTFS-Realtime FeedMessage (v2.0) holding the alerts and vehicles.
+func WriteFeedMessage(now time.Time, alerts []Alert, vehicles []Vehicle) []byte {
+	var header pbuf
+	header.str(1, "2.0")
+	header.varint(2, 0) // incrementality FULL_DATASET
+	header.varint(3, unixSeconds(now))
+
+	var msg pbuf
+	msg.bytes(1, header.b)
+	appendEntities(&msg, alerts, vehicles)
+	return msg.b
+}
+
+// AppendEntities adds the alerts and vehicles after an upstream FeedMessage's entities. The upstream bytes stay a prefix.
+func AppendEntities(upstream []byte, alerts []Alert, vehicles []Vehicle) []byte {
+	if len(alerts) == 0 && len(vehicles) == 0 {
+		return upstream
+	}
+	out := pbuf{b: append(make([]byte, 0, len(upstream)+512), upstream...)}
+	appendEntities(&out, alerts, vehicles)
+	return out.b
+}
+
+// Entity IDs carry a prefix so consumers can tell our entities from the upstream's.
+func appendEntities(msg *pbuf, alerts []Alert, vehicles []Vehicle) {
+	for _, a := range alerts {
+		var e pbuf
+		e.str(1, "tl-alert-"+a.ID)
+		e.bytes(5, encodeAlert(a))
+		msg.bytes(2, e.b)
+	}
+	for _, v := range vehicles {
+		var p pbuf
+		p.str(1, "tl-vp-"+v.ID)
+		p.bytes(4, encodeVehiclePosition(v))
+		msg.bytes(2, p.b)
+
+		if v.TripID != "" && len(v.StopUpdates) > 0 {
+			var t pbuf
+			t.str(1, "tl-tu-"+v.ID)
+			t.bytes(3, encodeTripUpdate(v))
+			msg.bytes(2, t.b)
+		}
+	}
+}
+
+func encodeAlert(a Alert) []byte {
+	var w pbuf
+
+	var period pbuf
+	period.varint(1, unixSeconds(a.CreatedAt))
+	if a.EndsAt != nil {
+		period.varint(2, unixSeconds(*a.EndsAt))
+	}
+	w.bytes(1, period.b)
+
+	if a.RouteID != "" || a.StopID != "" {
+		var sel pbuf
+		if a.RouteID != "" {
+			sel.str(2, a.RouteID)
+		}
+		if a.StopID != "" {
+			sel.str(5, a.StopID)
+		}
+		w.bytes(5, sel.b)
+	} else {
+		// Every standard GTFS mode, so consumers match all routes without knowing the agency_id.
+		for _, routeType := range []uint64{0, 1, 2, 3, 4, 5, 6, 7, 11, 12} {
+			var sel pbuf
+			sel.varint(3, routeType)
+			w.bytes(5, sel.b)
+		}
+	}
+
+	w.varint(6, 1) // UNKNOWN_CAUSE
+	w.varint(7, effect(a.Effect))
+	w.bytes(10, translated(a.Title))
+	if strings.TrimSpace(a.Description) != "" {
+		w.bytes(11, translated(a.Description))
+	}
+	return w.b
+}
+
+func effect(e string) uint64 {
+	switch e {
+	case "no_service":
+		return 1
+	case "reduced_service":
+		return 2
+	case "delays":
+		return 3
+	case "detour":
+		return 4
+	case "modified_service":
+		return 6
+	default:
+		return 8 // UNKNOWN_EFFECT
+	}
+}
+
+func translated(text string) []byte {
+	var t pbuf
+	t.str(1, text)
+	var c pbuf
+	c.bytes(1, t.b)
+	return c.b
+}
+
+func encodeVehiclePosition(v Vehicle) []byte {
+	var w pbuf
+	if v.TripID != "" || v.RouteID != "" {
+		w.bytes(1, tripDescriptor(v.TripID, v.RouteID))
+	}
+
+	var pos pbuf
+	pos.float(1, float32(v.Latitude))
+	pos.float(2, float32(v.Longitude))
+	if v.Bearing != nil {
+		pos.float(3, *v.Bearing)
+	}
+	if v.SpeedMetersPerSecond != nil {
+		pos.float(5, *v.SpeedMetersPerSecond)
+	}
+	w.bytes(2, pos.b)
+
+	if v.CurrentStopSequence > 0 {
+		w.varint(3, uint64(v.CurrentStopSequence))
+	}
+	w.varint(5, unixSeconds(v.Timestamp))
+	if v.CurrentStopID != "" {
+		w.str(7, v.CurrentStopID)
+	}
+	w.bytes(8, vehicleDescriptor(v.ID))
+	return w.b
+}
+
+func encodeTripUpdate(v Vehicle) []byte {
+	var w pbuf
+	w.bytes(1, tripDescriptor(v.TripID, v.RouteID))
+
+	for _, s := range v.StopUpdates {
+		var event pbuf
+		event.int32(1, s.DelaySeconds)
+
+		var stu pbuf
+		stu.varint(1, uint64(s.StopSequence))
+		stu.bytes(2, event.b) // arrival
+		stu.bytes(3, event.b) // departure
+		stu.str(4, s.StopID)
+		w.bytes(2, stu.b)
+	}
+
+	w.bytes(3, vehicleDescriptor(v.ID))
+	w.varint(4, unixSeconds(v.Timestamp))
+	if v.DelaySeconds != nil {
+		w.int32(5, *v.DelaySeconds)
+	}
+	return w.b
+}
+
+func tripDescriptor(tripID, routeID string) []byte {
+	var w pbuf
+	if tripID != "" {
+		w.str(1, tripID)
+	}
+	if routeID != "" {
+		w.str(5, routeID)
+	}
+	return w.b
+}
+
+func vehicleDescriptor(id string) []byte {
+	var w pbuf
+	w.str(1, id)
+	w.str(2, id)
+	return w.b
+}
+
+func unixSeconds(t time.Time) uint64 {
+	if s := t.Unix(); s > 0 {
+		return uint64(s)
+	}
+	return 0
+}
+
+// pbuf appends Protocol Buffers fields to b.
+type pbuf struct{ b []byte }
+
+func (w *pbuf) tag(field int, wire uint64) {
+	w.b = binary.AppendUvarint(w.b, (uint64(field)<<3)|wire)
+}
+
+func (w *pbuf) varint(field int, v uint64) {
+	w.tag(field, 0)
+	w.b = binary.AppendUvarint(w.b, v)
+}
+
+// int32 writes a negative value sign-extended to 64 bits, as protobuf does.
+func (w *pbuf) int32(field int, v int) {
+	w.varint(field, uint64(int64(v)))
+}
+
+func (w *pbuf) float(field int, v float32) {
+	w.tag(field, 5)
+	w.b = binary.LittleEndian.AppendUint32(w.b, math.Float32bits(v))
+}
+
+func (w *pbuf) bytes(field int, p []byte) {
+	w.tag(field, 2)
+	w.b = binary.AppendUvarint(w.b, uint64(len(p)))
+	w.b = append(w.b, p...)
+}
+
+func (w *pbuf) str(field int, s string) {
+	w.bytes(field, []byte(s))
+}

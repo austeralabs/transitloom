@@ -1,0 +1,73 @@
+/* The docs page's own styles: its header, the command boxes and the article. Taken from the public site's stylesheet. */
+.site { position: relative; min-height: 100dvh; background: var(--color-background); overflow-x: clip; }
+.site-wrap { position: relative; z-index: 1; width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
+.site-header { position: sticky; top: 0; z-index: 5; background: var(--color-background); border-bottom: 1px solid var(--color-border); }
+
+.site-header .site-wrap { display: flex; align-items: center; gap: var(--space-5); min-height: 64px; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font: 680 1.1875rem/1 var(--font-display); letter-spacing: -0.02em; color: inherit; text-decoration: none; }
+.site-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+
+.site-tools .preferences { margin-left: 0; }
+
+.site .primary, .site .secondary { min-height: 44px; text-decoration: none; }
+
+.site .secondary { color: inherit; }
+.command { display: flex; align-items: center; gap: var(--space-2); align-self: stretch; min-width: 0; padding-left: var(--space-3); background: var(--color-muted-surface); border-radius: var(--radius-small); }
+
+.command pre { flex: 1; min-width: 0; margin: 0; padding-block: var(--space-3); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.command code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.command .ghost { flex: none; min-width: 104px; }
+/* Documentation: a list of sections beside one long article. */
+.docs { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-6); align-items: start; padding-block: var(--space-6) 72px; }
+
+.docs-nav { position: sticky; top: 88px; display: grid; gap: 2px; max-height: calc(100dvh - 112px); overflow-y: auto; font-size: 0.875rem; }
+
+.docs-nav a { padding: 6px var(--space-2); color: var(--color-muted); text-decoration: none; border-radius: var(--radius-small); }
+
+.docs-nav a:hover { color: var(--color-foreground); background: var(--color-muted-surface); }
+
+.docs-article { display: grid; gap: 48px; min-width: 0; max-width: 46rem; }
+
+.docs-article > h1 { font: 700 clamp(2rem, 4.5vw, 3rem)/1.05 var(--font-display); letter-spacing: -0.03em; }
+
+.docs-article section { display: grid; gap: var(--space-3); min-width: 0; scroll-margin-top: 88px; }
+
+.docs-article h2 { font: 680 1.625rem/1.15 var(--font-display); letter-spacing: -0.02em; }
+
+.docs-article h3 { margin-top: var(--space-2); font: 650 1.0625rem/1.2 var(--font-display); }
+
+.docs-article ul, .docs-article ol { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); }
+
+.docs-article code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; overflow-wrap: anywhere; }
+
+.docs-article li > code, .docs-article p > code, .docs-article td > code { padding: 1px 4px; background: var(--color-muted-surface); border-radius: 4px; }
+
+.docs-article .table-wrap { overflow-x: auto; }
+
+.docs-article table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+
+.docs-article th, .docs-article td { padding: var(--space-2); text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-border); }
+
+.docs-article th { color: var(--color-muted); font-weight: 550; }
+
+.docs-article pre.sample { margin: 0; padding: var(--space-3); overflow-x: auto; font-size: 0.8125rem; background: var(--color-muted-surface); border-radius: var(--radius-small); }
+
+@media (max-width: 860px) {
+  .site-tools .secondary { display: none; }
+
+  .site-header .site-wrap { flex-wrap: wrap; gap: 0 var(--space-4); padding-block: var(--space-2); }
+
+  .docs { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+
+  .docs-nav { position: static; display: flex; flex-wrap: wrap; max-height: none; }
+
+  .docs-nav a { background: var(--color-muted-surface); }
+
+  .docs-article section { scroll-margin-top: 112px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

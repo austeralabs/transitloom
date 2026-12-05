@@ -1,0 +1,482 @@
+import type { ReactNode } from 'react'
+import type { Lang } from '../i18n'
+import { Command } from './Command'
+
+export type DocSection = { id: string; title: string; body: ReactNode }
+
+/** Each site serves its own installer, so the command always names the address it was read from. */
+const installCommand = () => `curl -fsSL ${window.location.origin}/install.sh | sudo bash`
+
+// shortcut: the text is written here twice instead of in a docs tool, while it is one page; move it to Markdown files if it grows into many pages.
+export const docs: Record<Lang, DocSection[]> = {
+  tr: [
+    {
+      id: 'getting-started',
+      title: 'Başlarken',
+      body: (
+        <>
+          <p>Transitloom, kurumunuzun toplu taşıma verisini hazırlar, denetler ve Google Haritalar, Moovit gibi uygulamalara yayınlar. Yayındaki veri, panelin genel bakışında listelenen kurum başına sabit GTFS ve GTFS-RT adreslerinden anahtarsız sunulur; bu adresleri uygulamalara siz verirsiniz.</p>
+          <p>Transitloom Ubuntu sunucunuza tek komutla kurulur ve işletmesi sizdedir. İlk sürüm yayımlandığında aşağıdaki komut çalışır hale gelecek.</p>
+        </>
+      ),
+    },
+    {
+      id: 'requirements',
+      title: 'Gereksinimler',
+      body: (
+        <ul>
+          <li>Ubuntu çalıştıran bir Linux sunucu. Başka dağıtımda betik uyarır, sorun çıkabilir.</li>
+          <li>En az 2 GB bellek ve veri diskinde 10 GB boş alan. Daha azında betik uyarır; büyük şehirler için daha fazlası gerekebilir.</li>
+          <li>Sunucuya ulaşan 80 ve 443 numaralı portlar. Sertifika ilk ziyarette bu portlar üzerinden alınır.</li>
+          <li>Şehrin adresi için bu sunucuyu gösteren bir DNS kaydı, örneğin <code>harita.ornek.com</code>.</li>
+          <li>Docker yoksa betik <code>docker.io</code> ve <code>docker-compose-v2</code> paketlerini kurmak için onay ister.</li>
+          <li>Sunucunun Geofabrik'e, panel kullanıcılarının tarayıcılarının da OpenFreeMap'e ulaşması gerekir: harita verisi ve altlığı oradan gelir.</li>
+        </ul>
+      ),
+    },
+    {
+      id: 'install',
+      title: 'Kurulum',
+      body: (
+        <>
+          <p>Root olarak çalıştırın:</p>
+          <Command>{installCommand()}</Command>
+          <p>Betik sunucuyu kontrol eder, varsa alan adınızı sorar ve servisleri başlatır. Alan adı vermezseniz panel IP adresiyle açılır; sonra paneldeki Alan adı ekranından bağlarsınız. Sonunda kurulum sihirbazının bağlantısını yazar.</p>
+          <ul>
+            <li>Ayarlar ve üretilen şifreler <code>/opt/transitloom/.env</code> dosyasındadır; yalnızca root okuyabilir, gizli tutun.</li>
+            <li>Veriler, haritalar ve yayınlar <code>/var/lib/transitloom</code> altındadır.</li>
+            <li>Yedek parolası bir kez gösterilir. Sunucu dışında bir yere kaydedin.</li>
+          </ul>
+          <p>Soru sormadan ya da belirli bir sürümü kurmak için:</p>
+          <Command>{`curl -fsSL ${window.location.origin}/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=harita.ornek.com bash`}</Command>
+        </>
+      ),
+    },
+    {
+      id: 'setup-wizard',
+      title: 'Kurulum sihirbazı',
+      body: (
+        <>
+          <p>Betiğin yazdığı bağlantıyı tarayıcıda açın. Sihirbaz bitene kadar bağlantıyı saklayın; aynı anahtar <code>.env</code> içinde <code>TRANSITLOOM_SETUP_TOKEN</code> olarak durur.</p>
+          <ol>
+            <li><strong>Şehir:</strong> ülkeyi seçip şehri arayın. Harita arka planda hazırlanır.</li>
+            <li><strong>Hesap:</strong> yönetici e-postanızı ve şifrenizi belirleyin.</li>
+            <li><strong>Panel:</strong> harita bitince panel açılır. Kurum ekleyin ve yayınlayın.</li>
+          </ol>
+          <p>Şehir araması OpenStreetMap'e gider; harita, şehrin bulunduğu en küçük Geofabrik bölgesinden iner, şehrin alanı kesilir ve dosya sonra silinir.</p>
+          <p>Sihirbaz bitince kendini kapatır.</p>
+        </>
+      ),
+    },
+    {
+      id: 'data-panel',
+      title: 'Veri paneli',
+      body: (
+        <>
+          <p>Panel <code>/panel.html</code> adresindedir; şehrin adresi de doğrudan panel girişine gider. Genel bakış, neyin yayın beklediğini ve her kurumun verisinin neye ihtiyacı olduğunu söyler. <strong>Rota önizlemesi</strong>, yayındaki veriyle rota denemenizi sağlar.</p>
+          <ul>
+            <li><strong>Şehir yöneticisi</strong> bütün verileri görür ve yayınlar. <strong>Kurum editörü</strong> yalnızca kendisine verilen verileri düzeltir.</li>
+            <li>Hat, durak, sefer ve takvimi panelden değiştirirsiniz. Düzeltmeler özgün dosyadan ayrı saklanır.</li>
+            <li>Yayın önce değişenleri kontrol eder. Kontrolden geçemeyen veri eski haliyle yayında kalır ve size bildirilir, diğerlerini durdurmaz. Sorun çıkarsa önceki sürüme dönebilirsiniz.</li>
+            <li>Panelde yayınlanan düzeltmeler ve otomatik onarımlar, kaynaktan yeni dosya geldiğinde üzerine yeniden uygulanır; yayınlanmamış taslak varken kaynak yenilenmez. Düzeltmeleri geri alırsanız veri olduğu gibi kaynağa döner.</li>
+            <li>Beş yanlış şifre, hesabı 15 dakika kilitler. Her değişiklik kimin yaptığıyla birlikte kaydedilir.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'using-the-panel',
+      title: 'Paneli kullanmak',
+      body: (
+        <>
+          <p>Panelde yaptığınız her değişiklik önce taslak olarak kaydedilir; yolcular yalnızca yayınlanan hali görür. Sık yapılan işler:</p>
+          <ul>
+            <li><strong>Süresi dolan veriyi uzatmak:</strong> kurumu seçin, <strong>Takvim</strong> sekmesinde dönemin bitiş tarihini ileri alın ve kaydedin. Bunu yalnızca saatlerin yeni dönemde de geçerli olduğunu biliyorsanız yapın.</li>
+            <li><strong>Saatleri değiştirmek:</strong> <strong>Hatlar</strong> sekmesinde hattı seçin, günlerin yanındaki <strong>Değiştir</strong> ile ilk ve son seferi ve sıklığı yazın.</li>
+            <li><strong>Yeni hat eklemek:</strong> <strong>Yeni hat ekle</strong> ile adı, durakları, uçtan uca süreyi, günleri ve saatleri girin; seferler sizin yerinize oluşturulur.</li>
+            <li><strong>Durak düzeltmek:</strong> <strong>Duraklar</strong> sekmesinde durağı arayın, adını düzeltin ya da haritada yerini sürükleyin.</li>
+            <li><strong>Neyin beklediğini görmek:</strong> <strong>Geçmiş</strong> sekmesi yayından sonraki değişiklikleri “Taslakta” diye işaretler.</li>
+            <li><strong>Yayınlamak:</strong> şehir yöneticisi sağ üstteki <strong>Değişiklikleri yayınla</strong> düğmesine basar. Veri önce kontrol edilir; sorunlu veri eski haliyle yayında kalır.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'realtime-data',
+      title: 'Canlı veri',
+      body: (
+        <>
+          <p>Kurumun <strong>Canlı veri</strong> sekmesi üç farklı canlı veri akışını tek başına veya bir arada çalıştırır:</p>
+          <ul>
+            <li><strong>Yolcu duyuruları:</strong> gecikme, güzergâh değişikliği veya durdurulan seferler için tüm kuruma, belirli bir hatta ya da durağa duyuru yazın. Duyuru rota motoru yeniden kurulmadan hemen rota sonuçlarında ve kurumun açık GTFS-RT adresinde görünür.</li>
+            <li><strong>Araç GPS köprüsü:</strong> hazır GTFS-RT sunucusu olmayan kurumlar, Canlı veri sekmesinde oluşturulan araç anahtarıyla (<code>X-Vehicle-Key</code> başlığı) <code>POST /v1/realtime/&lt;veri-no&gt;/vehicles</code> adresine ham araç konumlarını (<code>id</code>, <code>latitude</code>, <code>longitude</code>, isteğe bağlı <code>line</code> veya <code>tripId</code>) gönderebilir. Transitloom aracı yayındaki aktif seferle eşleştirir, durak gecikmesini hesaplar ve GTFS-RT 2.0 <code>VehiclePosition</code> + <code>TripUpdate</code> üretir. Şehir API anahtarı burada kabul edilmez; araç anahtarını yalnızca kurumun cihazlarına verin.</li>
+            <li><strong>Dış GTFS-RT adresi:</strong> kurumun kendi GTFS-Realtime adresi varsa girin; adres tarayıcıda açıldığında dosya indirmelidir ve sefer numaraları yayındaki veriyle eşleşmelidir.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'updating',
+      title: 'Güncelleme',
+      body: (
+        <>
+          <p>Kurulum komutunu yeniden çalıştırın. Betik en güncel dosyaları alır, imajları çeker, servisleri yeniden başlatır ve <code>.env</code> dosyasına dokunmaz. Sunucu yeniden başlarken rotalar, motorlar yeniden yüklenene kadar kısa süre kesilir; küçük bir şehirde bu saniyeler sürer.</p>
+          <Command>{installCommand()}</Command>
+        </>
+      ),
+    },
+    {
+      id: 'backups',
+      title: 'Yedek ve geri yükleme',
+      body: (
+        <>
+          <p>Yedek her gece 03.30'da alınır, şifreli bir dosya olarak <code>/var/lib/transitloom-backups</code> altına yazılır ve kabul edilmeden önce geri okunarak denetlenir. Son 14 yedek saklanır. Elle almak için:</p>
+          <Command>cd /opt/transitloom && ./backup.sh</Command>
+          <p>Yedekler varsayılan olarak aynı sunucuda kalır, sunucu kaybolursa onlar da kaybolur. <code>.env</code> içinde <code>BACKUP_REMOTE</code> ayarlayarak rsync ile başka bir sunucuya da kopyalayın. Yedek, <code>BACKUP_PASSPHRASE</code> parolası olmadan açılamaz; bu parolanın bir kopyasını sunucu dışında tutun.</p>
+          <h3>Yeni sunucuya geri yükleme</h3>
+          <p>Önce kurulum betiğini çalıştırmayın: geri yükleme kendi <code>.env</code> dosyasını getirir. Yedek dosyasını sunucuya kopyaladıktan sonra:</p>
+          <pre className="sample"><code>{`apt-get install -y docker.io docker-compose-v2
+mkdir -p /opt/transitloom && cd /opt/transitloom
+curl -fsSLO ${window.location.origin}/compose.yaml
+curl -fsSLO ${window.location.origin}/backup.sh
+curl -fsSLO ${window.location.origin}/restore.sh
+chmod 700 backup.sh restore.sh
+./restore.sh transitloom-20261104-033000.tl.enc`}</code></pre>
+          <p>Betik önce parolayı ve dosyanın bütünlüğünü denetler, neyin değişeceğini söyleyip onay ister. Motorlar yedekte yoktur; geri yükleme sonunda <code>docker compose exec api transitloom republish-all</code> ile onları çalıştıkları veriden yeniden kurar. Bu bitene kadar rotalar kapalıdır. Veri klasörünün sahipliğini de kapsayıcının kullanıcısına (10001) verir.</p>
+        </>
+      ),
+    },
+    {
+      id: 'certificates',
+      title: 'Sertifika',
+      body: (
+        <>
+          <p>Sertifika Let's Encrypt'ten otomatik alınır ve yenilenir. Kurumunuz kendi sertifikasını kullanmak zorunda değilse bir şey yapmanız gerekmez.</p>
+          <h3>Kendi sertifikanız</h3>
+          <p>Sertifika zincirini (yaprak sertifika önce) ve şifresiz özel anahtarı <code>DATA_DIR</code> klasörüne (kurulumda <code>/var/lib/transitloom</code>) kopyalayın, sonra kurulum klasöründe çalıştırın:</p>
+          <Command>{'cd /opt/transitloom && docker compose exec api transitloom cert-install <şehir> /data/cert.pem /data/key.pem'}</Command>
+          <p>Kopyaları işlem bitince silin. Komut panelle aynı denetimleri yapar: anahtar sertifikayla eşleşmeli, sertifikanın süresi dolmamış olmalı, şehrin alan adını kapsamalı ve zincir tam olmalıdır. Yüklenen sertifika bir sonraki bağlantıda, yeniden başlatmadan geçerli olur.</p>
+          <p>Yüklenen sertifikayı kimse otomatik yenilemez; süre dolmadan yenisini aynı komutla yükleyin. Panel 30, 14 ve 7 gün kala uyarır. Otomatik sertifikaya dönmek için <code>docker compose exec api transitloom cert-remove &lt;şehir&gt;</code> çalıştırın.</p>
+          <h3>Kendi vekil sunucunuz</h3>
+          <p>Vekil sunucu sertifikayı tutar ve düz HTTP'yi bu sunucunun 8081 portuna iletir. <code>Host</code> başlığını korumalı ve <code>X-Forwarded-Proto: https</code> göndermeli. 8081 portuna yalnızca vekil sunucu ulaşabilmeli. <code>.env</code> değişince <code>docker compose up -d</code> çalıştırın.</p>
+        </>
+      ),
+    },
+    {
+      id: 'monitoring',
+      title: 'İzleme ve uyarılar',
+      body: (
+        <>
+          <p>Sistem kendini dakikada bir kontrol eder: rota motoru, canlı veri, disk ve son yedek. Şehir yöneticisi durumu ve uyarıları panelde görür. Süresi bitmek üzere olan veri 14 gün önceden bildirilir.</p>
+          <ul>
+            <li><code>TRANSITLOOM_ALERT_WEBHOOK</code>: uyarıları Slack benzeri bir araca da gönderir.</li>
+            <li><code>TRANSITLOOM_HEARTBEAT_URL</code>: her kontrolden sonra çağrılır, sunucu tamamen kapanırsa dışarıdaki servis haber verebilir.</li>
+            <li><code>https://adresiniz/healthz</code>: dış çalışma süresi kontrolü için. Veritabanı yanıt vermezse 503 döner.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'license',
+      title: 'Lisans',
+      body: (
+        <>
+          <p>Lisanssız kurulumda yayın, canlı veri, gece yenilemesi, panelde düzenleme, rota önizlemesi ve API anahtarlı istekler çalışır. Şunlar lisans gerektirir:</p>
+          <ul>
+            <li>Birden çok panel kullanıcısı ve editör–yönetici yayın onay akışı. Sihirbaz yalnızca şehrin ilk yöneticisini oluşturur.</li>
+            <li>Veri ve hesap geçmişini görmek. Değişiklikler lisanssız da kaydedilir.</li>
+            <li>Aynı sunucuda birden çok şehir.</li>
+          </ul>
+          <p>Size gönderilen lisansı panelin Lisans ekranından ya da komutla yükleyin:</p>
+          <Command>{'cd /opt/transitloom && docker compose exec api transitloom license-install "<lisans satırı>"'}</Command>
+          <p>Süresi dolan lisans 14 gün daha her şeyi açık tutar, sonra lisanslı özellikler kapanır. Eklenmiş kullanıcılar çalışmaya devam eder.</p>
+        </>
+      ),
+    },
+    {
+      id: 'api',
+      title: 'API',
+      body: (
+        <>
+          <p>İstekler <code>X-Api-Key</code> başlığıyla gönderilir; şehrin adresi tek başına yetmez. Panelin rota önizlemesi anahtar yerine panel oturumunu kullanır. Anahtar, şehir oluşturulurken bir kez gösterilir.</p>
+          <ul>
+            <li><code>GET /v1/info</code>: şehrin adı, paketindeki ulaşım türleri, veri olan türler, istek sınırı ve haritanın açılış yeri.</li>
+            <li><code>GET /v1/places?q=konak</code>: durak, adres ve yer arar, en fazla 8 sonuç. <code>q</code> 2 ile 200 karakter arasında olmalı.</li>
+            <li><code>GET /v1/plan</code>: rota bulur.</li>
+          </ul>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Parametre</th><th>Zorunlu</th><th>Örnek</th></tr></thead>
+            <tbody>
+              <tr><td><code>from</code>, <code>to</code></td><td>Evet</td><td><code>38.4189,27.1287</code> (enlem,boylam)</td></tr>
+              <tr><td><code>time</code></td><td>Hayır, varsayılan şimdi</td><td><code>2026-11-03T05:00:00Z</code></td></tr>
+              <tr><td><code>modes</code></td><td>Hayır, varsayılan bütün paket</td><td><code>bus,subway</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>Yanıtta <code>itineraries</code> toplu taşımalı, <code>direct</code> yalnızca yürüyüşlü seçenekleri taşır; saatler UTC'dir. <code>realtime</code> doğruysa saatler canlıdır, tarifeli saatler <code>scheduledDeparture</code> ve <code>scheduledArrival</code> alanlarındadır.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Durum</th><th>Anlamı</th></tr></thead>
+            <tbody>
+              <tr><td>400</td><td>Geçersiz koordinat ya da bilinmeyen ulaşım türü</td></tr>
+              <tr><td>401</td><td>API anahtarı yok ya da geçersiz</td></tr>
+              <tr><td>403</td><td>Ulaşım türü pakette yok</td></tr>
+              <tr><td>429</td><td>İstek sınırı aşıldı; <code>Retry-After</code> başlığına bakın</td></tr>
+              <tr><td>502</td><td>Rota motoru yanıt vermiyor</td></tr>
+            </tbody>
+          </table></div>
+        </>
+      ),
+    },
+    {
+      id: 'troubleshooting',
+      title: 'Sorun giderme',
+      body: (
+        <>
+          <h3>Kurulum yarıda kaldı</h3>
+          <p>Günlüklere bakın, sorunu çözüp komutu yeniden çalıştırın:</p>
+          <Command>cd /opt/transitloom && docker compose logs --tail=100</Command>
+          <h3>Tarayıcı sertifika hatası veriyor</h3>
+          <p>DNS kaydının bu sunucuyu gösterdiğini, 80 ve 443 portlarının dışarıdan ulaşıldığını kontrol edin. Kurumunuzun CAA kaydı Let's Encrypt'i engelliyorsa kendi sertifikanızı kullanın.</p>
+          <h3>Sihirbaz “bağlantı geçersiz” diyor</h3>
+          <p>Bağlantıdaki anahtar yanlıştır ya da sihirbaz bitmiştir. Doğru anahtar <code>.env</code> içindeki <code>TRANSITLOOM_SETUP_TOKEN</code> değeridir.</p>
+          <h3>Canlı saatler görünmüyor</h3>
+          <p>Adresten sonra yayın yaptığınızı ve canlı verideki sefer numaralarının yayındaki veriyle eşleştiğini kontrol edin.</p>
+        </>
+      ),
+    },
+  ],
+  en: [
+    {
+      id: 'getting-started',
+      title: 'Getting started',
+      body: (
+        <>
+          <p>Transitloom prepares and checks your agency’s transit data and publishes it to apps such as Google Maps and Moovit. Published data is served without a key from fixed GTFS and GTFS-RT addresses, one set per agency, listed on the panel’s overview; you give these addresses to the apps.</p>
+          <p>Transitloom is installed on your Ubuntu server with one command, and you run it. The command below starts working when the first release is published.</p>
+        </>
+      ),
+    },
+    {
+      id: 'requirements',
+      title: 'Requirements',
+      body: (
+        <ul>
+          <li>A Linux server running Ubuntu. On another distribution the script warns you, and problems may occur.</li>
+          <li>At least 2 GB of memory and 10 GB free on the data disk. Below that the script warns you; large cities may need more.</li>
+          <li>Ports 80 and 443 reaching the server. The certificate is obtained through them on the first visit.</li>
+          <li>A DNS record pointing to this server for the city’s address, such as <code>map.example.com</code>.</li>
+          <li>If Docker is missing, the script asks before installing <code>docker.io</code> and <code>docker-compose-v2</code>.</li>
+          <li>The server must reach Geofabrik, and panel users’ browsers must reach OpenFreeMap: the map data and base map come from there.</li>
+        </ul>
+      ),
+    },
+    {
+      id: 'install',
+      title: 'Installation',
+      body: (
+        <>
+          <p>Run as root:</p>
+          <Command>{installCommand()}</Command>
+          <p>The script checks the server, asks for your domain if you have one and starts the services. Without one the panel opens on the IP address; bind a domain later on the panel’s Domain screen. At the end it prints the setup wizard’s link.</p>
+          <ul>
+            <li>Settings and generated passwords are in <code>/opt/transitloom/.env</code>, readable by root only. Keep it secret.</li>
+            <li>Data, maps and releases are under <code>/var/lib/transitloom</code>.</li>
+            <li>The backup passphrase is shown once. Save it away from the server.</li>
+          </ul>
+          <p>To install without questions, or a specific version:</p>
+          <Command>{`curl -fsSL ${window.location.origin}/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=map.example.com bash`}</Command>
+        </>
+      ),
+    },
+    {
+      id: 'setup-wizard',
+      title: 'Setup wizard',
+      body: (
+        <>
+          <p>Open the link the script printed. Keep it until the wizard is finished; the same token is in <code>.env</code> as <code>TRANSITLOOM_SETUP_TOKEN</code>.</p>
+          <ol>
+            <li><strong>City:</strong> choose the country and search for the city. The map is prepared in the background.</li>
+            <li><strong>Account:</strong> set the administrator’s email and password.</li>
+            <li><strong>Panel:</strong> it opens when the map is done. Add agencies and publish.</li>
+          </ol>
+          <p>The city search goes to OpenStreetMap; the map comes from the smallest Geofabrik region holding the city, its area is cut out and the file removed afterwards.</p>
+          <p>The wizard closes itself when finished.</p>
+        </>
+      ),
+    },
+    {
+      id: 'data-panel',
+      title: 'Data panel',
+      body: (
+        <>
+          <p>The panel is at <code>/panel.html</code>; the city’s address leads straight to its sign-in. Its overview says what is waiting to be published and what each agency’s data needs. <strong>Route preview</strong> lets you try routes on the published data.</p>
+          <ul>
+            <li>A <strong>city administrator</strong> sees all data and publishes. An <strong>agency editor</strong> corrects only the data they are given.</li>
+            <li>You change lines, stops, trips and the calendar in the panel. Corrections are stored apart from the original file.</li>
+            <li>Publishing checks what changed first. Data that fails stays as published and is reported, without holding up the rest. If something goes wrong, you can return to the previous version.</li>
+            <li>Published corrections and automatic repairs in the panel are re-applied onto new files fetched from the source; while a feed has an unpublished draft, its source refresh waits. Undoing the corrections returns it to the source as it is.</li>
+            <li>Five wrong passwords lock an account for 15 minutes. Every change is recorded with who made it.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'using-the-panel',
+      title: 'Using the panel',
+      body: (
+        <>
+          <p>Every change you make in the panel is first saved as a draft; riders only see what is published. Common tasks:</p>
+          <ul>
+            <li><strong>Extending expiring data:</strong> choose the agency, move the period’s end date forward on the <strong>Calendar</strong> tab and save. Do this only if you know the times still hold in the new period.</li>
+            <li><strong>Changing times:</strong> choose the line on the <strong>Lines</strong> tab, then use <strong>Change</strong> next to its days to enter the first and last trip and the frequency.</li>
+            <li><strong>Adding a line:</strong> use <strong>Add a new line</strong> to enter its name, stops, end-to-end time, days and times; the trips are made for you.</li>
+            <li><strong>Correcting a stop:</strong> search for it on the <strong>Stops</strong> tab, fix its name or drag it on the map.</li>
+            <li><strong>Seeing what is waiting:</strong> the <strong>History</strong> tab marks the changes since the last publish as “In draft”.</li>
+            <li><strong>Publishing:</strong> the city administrator presses <strong>Publish changes</strong> at the top right. The data is checked first; data with problems stays as it was published.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'realtime-data',
+      title: 'Live data',
+      body: (
+        <>
+          <p>An agency’s <strong>Live data</strong> tab supports three ways to publish real-time updates, used alone or together:</p>
+          <ul>
+            <li><strong>Passenger alerts:</strong> post an immediate notice for delays, detours or suspended service on the whole agency, a line or a stop. Riders see it right away in route results and on the agency’s public GTFS-RT address without rebuilding the routing engine.</li>
+            <li><strong>Vehicle GPS bridge:</strong> agencies without a GTFS-RT server can send raw vehicle positions (<code>id</code>, <code>latitude</code>, <code>longitude</code>, optional <code>line</code> or <code>tripId</code>) to <code>POST /v1/realtime/&lt;feed-id&gt;/vehicles</code> with the vehicle key created on the Live data tab, in the <code>X-Vehicle-Key</code> header. Transitloom matches vehicles to active scheduled trips, estimates stop delays and serves GTFS-RT 2.0 <code>VehiclePosition</code> and <code>TripUpdate</code> entities. The city’s API key is not accepted here; give the vehicle key only to the agency’s devices.</li>
+            <li><strong>External GTFS-RT address:</strong> if the agency already runs a GTFS-Realtime feed, enter its URL; opened in a browser it should download a file, and its trip IDs must match the published data.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'updating',
+      title: 'Updating',
+      body: (
+        <>
+          <p>Run the install command again. The script fetches the current files, pulls the images, restarts the services and leaves <code>.env</code> as it is. While the server restarts, routes are briefly down until the routing engines have loaded again, which takes seconds for a small city.</p>
+          <Command>{installCommand()}</Command>
+        </>
+      ),
+    },
+    {
+      id: 'backups',
+      title: 'Backup and restore',
+      body: (
+        <>
+          <p>A backup runs every night at 03:30, is written as an encrypted file under <code>/var/lib/transitloom-backups</code>, and is read back to check it before it is accepted. The newest 14 are kept. To run one by hand:</p>
+          <Command>cd /opt/transitloom && ./backup.sh</Command>
+          <p>By default backups stay on the same server and are lost with it. Set <code>BACKUP_REMOTE</code> in <code>.env</code> to copy them to another server with rsync too. A backup cannot be opened without the <code>BACKUP_PASSPHRASE</code> passphrase; keep a copy of it away from the server.</p>
+          <h3>Restoring on a new server</h3>
+          <p>Do not run the installer first: the restore brings its own <code>.env</code>. After copying the backup file to the server:</p>
+          <pre className="sample"><code>{`apt-get install -y docker.io docker-compose-v2
+mkdir -p /opt/transitloom && cd /opt/transitloom
+curl -fsSLO ${window.location.origin}/compose.yaml
+curl -fsSLO ${window.location.origin}/backup.sh
+curl -fsSLO ${window.location.origin}/restore.sh
+chmod 700 backup.sh restore.sh
+./restore.sh transitloom-20261104-033000.tl.enc`}</code></pre>
+          <p>The script first checks the passphrase and that the file is complete, then says what will change and asks you to confirm. Engines are not in the backup; at the end the script rebuilds them from the data they were running, with <code>docker compose exec api transitloom republish-all</code>, and routes are down until that finishes. It also gives the data folder back to the container’s user (uid 10001).</p>
+        </>
+      ),
+    },
+    {
+      id: 'certificates',
+      title: 'Certificates',
+      body: (
+        <>
+          <p>The certificate is obtained from Let’s Encrypt and renewed automatically. Unless your agency must use its own, there is nothing to do.</p>
+          <h3>Your own certificate</h3>
+          <p>Copy the certificate chain (leaf first) and the unencrypted private key into <code>DATA_DIR</code> (<code>/var/lib/transitloom</code> on the host), then run this in <code>/opt/transitloom</code>:</p>
+          <Command>{'cd /opt/transitloom && docker compose exec api transitloom cert-install <city> /data/cert.pem /data/key.pem'}</Command>
+          <p>Delete the two copies afterwards. The command runs the same checks as the panel: the key must match the certificate, the certificate must not have expired, it must cover the city’s domain, and the chain must be complete. It takes effect on the next connection, without a restart.</p>
+          <p>Nothing renews an uploaded certificate; upload a new one with the same command before it expires. The panel warns at 30, 14 and 7 days. To go back to automatic certificates, run <code>docker compose exec api transitloom cert-remove &lt;city&gt;</code>.</p>
+          <h3>Your own proxy</h3>
+          <p>The proxy holds the certificate and forwards plain HTTP to port 8081 on this server. It must keep the <code>Host</code> header and send <code>X-Forwarded-Proto: https</code>. Only the proxy may reach port 8081. After changing <code>.env</code>, run <code>docker compose up -d</code>.</p>
+        </>
+      ),
+    },
+    {
+      id: 'monitoring',
+      title: 'Monitoring and alerts',
+      body: (
+        <>
+          <p>The system checks itself every minute: the routing engine, live data, the disk and the last backup. The city administrator sees the state and alerts in the panel. Data about to expire is reported 14 days ahead.</p>
+          <ul>
+            <li><code>TRANSITLOOM_ALERT_WEBHOOK</code>: also sends alerts to a tool like Slack.</li>
+            <li><code>TRANSITLOOM_HEARTBEAT_URL</code>: called after each check, so an outside service can tell you when the whole server is gone.</li>
+            <li><code>https://your-address/healthz</code>: for an outside uptime check. It answers 503 when the database does not respond.</li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'license',
+      title: 'License',
+      body: (
+        <>
+          <p>Without a license, publishing, live data, the nightly refresh, editing in the panel, the route preview and requests with an API key all work. These need a license:</p>
+          <ul>
+            <li>More than one panel user, and the editor-to-admin publish approval workflow. The wizard creates only the city’s first admin.</li>
+            <li>Seeing the data and account history. Changes are recorded without a license too.</li>
+            <li>More than one city on the same server.</li>
+          </ul>
+          <p>Install the license you were sent on the panel’s License screen, or with a command:</p>
+          <Command>{'cd /opt/transitloom && docker compose exec api transitloom license-install "<license line>"'}</Command>
+          <p>An expired license keeps everything open for 14 more days, then the licensed features close. Users already added keep working.</p>
+        </>
+      ),
+    },
+    {
+      id: 'api',
+      title: 'API',
+      body: (
+        <>
+          <p>Requests carry the <code>X-Api-Key</code> header; the city’s address alone is not enough. The panel’s route preview uses the panel session instead of a key. The key is shown once, when the city is created.</p>
+          <ul>
+            <li><code>GET /v1/info</code>: the city’s name, the modes in its package, the modes with data, its request limit and where its map opens.</li>
+            <li><code>GET /v1/places?q=konak</code>: searches stops, addresses and places, at most 8 results. <code>q</code> must be 2 to 200 characters.</li>
+            <li><code>GET /v1/plan</code>: finds routes.</li>
+          </ul>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Parameter</th><th>Required</th><th>Example</th></tr></thead>
+            <tbody>
+              <tr><td><code>from</code>, <code>to</code></td><td>Yes</td><td><code>38.4189,27.1287</code> (latitude,longitude)</td></tr>
+              <tr><td><code>time</code></td><td>No, defaults to now</td><td><code>2026-11-03T05:00:00Z</code></td></tr>
+              <tr><td><code>modes</code></td><td>No, defaults to the whole package</td><td><code>bus,subway</code></td></tr>
+            </tbody>
+          </table></div>
+          <p>In the response, <code>itineraries</code> use transit and <code>direct</code> are walking only; times are UTC. When <code>realtime</code> is true the times are live, and the timetable’s are in <code>scheduledDeparture</code> and <code>scheduledArrival</code>.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>400</td><td>Invalid coordinates or unknown mode</td></tr>
+              <tr><td>401</td><td>Missing or invalid API key</td></tr>
+              <tr><td>403</td><td>Mode is not in the package</td></tr>
+              <tr><td>429</td><td>Over the request limit; see the <code>Retry-After</code> header</td></tr>
+              <tr><td>502</td><td>The routing engine is not responding</td></tr>
+            </tbody>
+          </table></div>
+        </>
+      ),
+    },
+    {
+      id: 'troubleshooting',
+      title: 'Troubleshooting',
+      body: (
+        <>
+          <h3>The install stopped halfway</h3>
+          <p>Read the logs, fix the problem and run the command again:</p>
+          <Command>cd /opt/transitloom && docker compose logs --tail=100</Command>
+          <h3>The browser shows a certificate error</h3>
+          <p>Check that the DNS record points to this server and that ports 80 and 443 are reachable from outside. If your agency’s CAA record blocks Let’s Encrypt, use your own certificate.</p>
+          <h3>The wizard says the link is invalid</h3>
+          <p>The token in the link is wrong, or the wizard has finished. The right token is <code>TRANSITLOOM_SETUP_TOKEN</code> in <code>.env</code>.</p>
+          <h3>Live times do not appear</h3>
+          <p>Check that you published after setting the address, and that trip numbers in the live data match the published data.</p>
+        </>
+      ),
+    },
+  ],
+}

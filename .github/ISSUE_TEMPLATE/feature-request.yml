@@ -1,0 +1,24 @@
+name: Feature or GTFS extension proposal
+description: Agree on the approach before spending time on a larger change
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        As noted in [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md), open an issue before working on anything larger than a fix so we can agree on the approach first.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What agency or rider problem does this solve?
+      description: Describe the real transit situation first, before how to build it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: How should it work in the panel, API or command line?
+    validations:
+      required: true
