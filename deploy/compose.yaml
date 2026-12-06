@@ -20,8 +20,9 @@ services:
 
   # The server: API, web pages, HTTPS, and the MOTIS engines it starts as processes of its own.
   api:
-    # The prebuilt image is pulled on a server; `up --build` in the repo builds it instead.
-    image: ${TRANSITLOOM_IMAGE:-ghcr.io/mertguney/transitloom}:${TRANSITLOOM_VERSION:-latest}
+    # The prebuilt image is pulled on a server; `up --build` in the repo builds it instead. update.sh pins the
+    # digest whose signature it checked, so the tag cannot be moved under a running install.
+    image: ${TRANSITLOOM_IMAGE:-ghcr.io/mertguney/transitloom}:${TRANSITLOOM_VERSION:-latest}${TRANSITLOOM_DIGEST:+@}${TRANSITLOOM_DIGEST:-}
     build:
       context: ..
       dockerfile: Dockerfile
@@ -33,6 +34,8 @@ services:
       TRANSITLOOM_SITE_HOST: ${TRANSITLOOM_SITE_HOST:-}
       TRANSITLOOM_SETUP_TOKEN: ${TRANSITLOOM_SETUP_TOKEN:-}
       TRANSITLOOM_REFRESH_AT: ${TRANSITLOOM_REFRESH_AT:-}
+      # "off" stops the daily look at GitHub for new releases, for servers without internet access.
+      TRANSITLOOM_UPDATE_CHECK: ${TRANSITLOOM_UPDATE_CHECK:-}
       # Health checks and alerts; see "Monitoring" in the README. backup.sh writes DATA_DIR/last-backup.
       TRANSITLOOM_ALERT_WEBHOOK: ${TRANSITLOOM_ALERT_WEBHOOK:-}
       TRANSITLOOM_HEARTBEAT_URL: ${TRANSITLOOM_HEARTBEAT_URL:-}

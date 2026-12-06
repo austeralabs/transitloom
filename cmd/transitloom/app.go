@@ -30,6 +30,7 @@ import (
 	"github.com/mertguney/transitloom/internal/routing"
 	"github.com/mertguney/transitloom/internal/setup"
 	"github.com/mertguney/transitloom/internal/site"
+	"github.com/mertguney/transitloom/internal/updates"
 )
 
 // app holds every module, connected. Commands and the server share it.
@@ -48,6 +49,7 @@ type app struct {
 	public     *publicfeeds.Module
 	approval   *approval.Module
 	health     *health.Module
+	updates    *updates.Module
 }
 
 // open reads the configuration, connects, migrates and builds the modules.
@@ -79,6 +81,7 @@ func open(ctx context.Context) (*app, error) {
 	a.approval = approval.New(pool, a.accounts, a.feeds, drafts{a.feeds, a.editing}, a.publishing)
 	a.publishing.ApproveCoveredRequests = a.approval.ApproveCovered
 	a.health = health.New(pool, a.cities, a.feeds, a.publishing, cfg)
+	a.updates = updates.New(cfg)
 	return a, nil
 }
 
@@ -108,6 +111,7 @@ func (a *app) routes() http.Handler {
 	a.publishing.Routes(mux, signedIn)
 	a.public.Routes(mux)
 	a.health.Routes(mux, signedIn)
+	a.updates.Routes(mux, signedIn, auth.AdminOnly)
 	a.editing.Routes(mux, signedIn, editing.PanelDeps{Feeds: a.feeds, Audit: a.accounts, Publishing: a.publishing, Vehicles: a.vehicles})
 	lines.New(a.editing, a.feeds, a.cities, a.accounts).Routes(mux, signedIn)
 
@@ -150,6 +154,7 @@ func serve(ctx context.Context, _ []string) error {
 	}
 	go a.publishing.RunScheduler(ctx)
 	go a.health.Run(ctx)
+	go a.updates.Run(ctx)
 
 	failed := make(chan error, len(servers))
 	for _, srv := range servers {

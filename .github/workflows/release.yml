@@ -1,9 +1,11 @@
-# Publishes the image when a version tag is pushed, e.g. `git tag v1.2.0 && git push origin v1.2.0`.
+# Publishes a release when a version tag is pushed. Write the release notes in an annotated tag; the panel shows them:
+#   git tag -a v1.2.0 -m "Release notes" && git push origin v1.2.0
+# The image is signed without a key (Sigstore): deploy/update.sh accepts only images this workflow signed for that tag.
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
@@ -12,8 +14,10 @@ jobs:
   images:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
+      # The signing certificate is issued for this workflow's identity.
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -34,10 +38,25 @@ jobs:
             type=semver,pattern={{version}}
             type=raw,value=latest
 
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+
+      - uses: sigstore/cosign-installer@v4.1.3
+        with:
+          cosign-release: v3.1.4
+
+      - run: cosign sign --yes "ghcr.io/mertguney/transitloom@${DIGEST}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+
+      # Published last, so the panels only offer a release whose image is signed.
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --title "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -111,6 +111,26 @@ export class AdminError extends Error {
 export class LicenseRequiredError extends AdminError {}
 
 export type LicenseStatus = { required: boolean; restricted: boolean; organization: string | null; expiresAt: string | null; inGracePeriod: boolean }
+export type UpdateRelease = { version: string; name: string; notes: string; url: string; publishedAt: string }
+export type UpdateState = 'running' | 'done' | 'failed' | 'rolled_back' | 'rollback_failed'
+export type UpdateStep = 'verify' | 'backup' | 'pull' | 'restart' | 'check' | 'rollback' | 'restore'
+export type UpdateStatus = {
+  /** Running version, e.g. "0.1.0"; "dev" for a development build. */
+  current: string
+  /** False when the install turned off the release check. */
+  checkEnabled: boolean
+  checkedAt: string | null
+  /** The last check failed (network etc.). */
+  checkFailed: boolean
+  /** Releases newer than current, newest first. */
+  releases: UpdateRelease[]
+  /** The host updater service runs; without it the panel cannot update. */
+  updater: boolean
+  /** A planned update not yet started; `at` is when it starts (RFC3339). */
+  request: { version: string; at: string } | null
+  /** The last update run. */
+  progress: { state: UpdateState; step: UpdateStep; from: string; to: string; updatedAt: string } | null
+}
 export type AdminUser = { email: string; role: 'admin' | 'editor'; feedNames: string[] }
 export type UserAccess = { role: 'admin' | 'editor'; feedNames: string[] }
 export const ROLES: Record<string, string> = { admin: msg('City administrator'), editor: msg('Agency editor') }
@@ -236,4 +256,7 @@ export class AdminApi {
   rollback = () => this.request<PublishResult>('POST', '/rollback')
   license = () => this.request<LicenseStatus>('GET', '/license')
   installLicense = (token: string) => this.request<LicenseStatus>('POST', '/license', { token })
+  updates = () => this.request<UpdateStatus>('GET', '/updates')
+  planUpdate = (version: string, when: 'now' | 'tonight') => this.request<UpdateStatus>('POST', '/updates', { version, when })
+  cancelUpdate = () => this.request<UpdateStatus>('DELETE', '/updates')
 }

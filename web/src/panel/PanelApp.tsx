@@ -1,7 +1,7 @@
 import { AgencyForm } from './AgencyForm'
 import { StartGuide } from './StartGuide'
 import { locale, serverText, t, msg, useLang } from '../i18n'
-import { ArrowLeft, CalendarDays, Map as MapIcon, Radio, CircleAlert, CircleCheck, ClipboardCheck, History, KeyRound, LayoutDashboard, LoaderCircle, LogOut, Globe, MapPin, Plus, Rocket, Route, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Download, Map as MapIcon, Radio, CircleAlert, CircleCheck, ClipboardCheck, History, KeyRound, LayoutDashboard, LoaderCircle, LogOut, Globe, MapPin, Plus, Rocket, Route, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { feedHealth, modeLabel } from '../format'
 import { App } from '../App'
@@ -21,6 +21,7 @@ import { LicenseScreen } from './LicenseScreen'
 import { LinesEditor } from './LinesEditor'
 import { TripsEditor } from './TripsEditor'
 import { UsersScreen } from './enterprise/UsersScreen'
+import { UpdatesScreen } from './UpdatesScreen'
 
 const api = new AdminApi()
 // Trips have no tab of their own: they open from a line, or from a finding about their times.
@@ -192,7 +193,7 @@ function PasswordForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =
 function readRoute() {
   const hash = window.location.hash.slice(1)
   const [, feedId] = hash.startsWith('feed/') ? hash.split('/') : []
-  return { showingUsers: hash === 'users', showingPreview: hash === 'preview', licenseRoute: hash === 'license', domainRoute: hash === 'domain', selectedId: feedId ?? null }
+  return { showingUsers: hash === 'users', showingPreview: hash === 'preview', licenseRoute: hash === 'license', domainRoute: hash === 'domain', updatesRoute: hash === 'updates', selectedId: feedId ?? null }
 }
 
 /** A feed's tab, as in #feed/<id>/dates, so that a link can open a feed where its next step is done. */
@@ -217,7 +218,7 @@ export function PanelApp() {
   const [alerts, setAlerts] = useState<{ at: string; message: string }[]>([])
   const [systemHealth, setSystemHealth] = useState<AdminHealth | null>(null)
   const [feeds, setFeeds] = useState<AdminFeed[] | null>(null)
-  const [{ showingUsers, showingPreview, licenseRoute, domainRoute, selectedId }, setRoute] = useState(readRoute)
+  const [{ showingUsers, showingPreview, licenseRoute, domainRoute, updatesRoute, selectedId }, setRoute] = useState(readRoute)
   const [license, setLicense] = useState<LicenseStatus | null>(null)
   // Only a self-hosted install's API answers this.
   const [canOpenDomain, setCanOpenDomain] = useState(false)
@@ -436,7 +437,8 @@ export function PanelApp() {
   const canOpenLicense = user.role === 'admin' && license?.required === true
   const showingLicense = licenseRoute && canOpenLicense
   const showingDomain = domainRoute && canOpenDomain
-  const showingHome = !showingUsers && !showingLicense && !showingDomain && !selectedId
+  const showingUpdates = updatesRoute && user.role === 'admin'
+  const showingHome = !showingUsers && !showingLicense && !showingDomain && !showingUpdates && !selectedId
 
   const findingCard = (finding: AdminFinding) => (
     <li key={finding.code} className={`finding ${finding.severity === 'ERROR' ? 'finding-error' : ''}`}>
@@ -526,6 +528,10 @@ export function PanelApp() {
                   <span>{t('Domain')}</span>
                 </a>
               )}
+              <a href="#updates" className={`nav-item ${showingUpdates ? 'selected' : ''}`} aria-current={showingUpdates ? 'page' : undefined}>
+                <Download size={18} aria-hidden="true" />
+                <span>{t('Updates')}</span>
+              </a>
               {canOpenLicense && (
                 <a href="#license" className={`nav-item ${showingLicense ? 'selected' : ''}`} aria-current={showingLicense ? 'page' : undefined}>
                   <ShieldCheck size={18} aria-hidden="true" />
@@ -550,6 +556,7 @@ export function PanelApp() {
             {showingHome && <h2>{t('Overview')}</h2>}
             {showingUsers && <h2>{t('Users')}</h2>}
             {showingDomain && <h2>{t('Domain')}</h2>}
+            {showingUpdates && <h2>{t('Updates')}</h2>}
             {showingLicense && <h2>{t('License')}</h2>}
             {selectedId && (feed ? (
               <>
@@ -585,6 +592,7 @@ export function PanelApp() {
         <main className="feed-main">
           {showingUsers && <UsersScreen api={api} feeds={feeds ?? []} canOpenLicense={canOpenLicense} onUnauthorized={handleUnauthorized} />}
           {showingDomain && <DomainScreen api={api} onUnauthorized={handleUnauthorized} />}
+          {showingUpdates && <UpdatesScreen api={api} onUnauthorized={handleUnauthorized} />}
           {showingLicense && license && <LicenseScreen api={api} license={license} onChanged={setLicense} onUnauthorized={handleUnauthorized} />}
           {showingHome && feeds && (
             <Overview

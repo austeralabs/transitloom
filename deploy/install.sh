@@ -91,6 +91,15 @@ server_timezone() {
   printf '%s\n' "${zone:-UTC}"
 }
 
+# set_env FILE KEY VALUE; values are release numbers and digests, checked before.
+set_env() {
+  if grep -q "^$2=" "$1"; then
+    sed -i "s|^$2=.*|$2=$3|" "$1"
+  else
+    printf '%s=%s\n' "$2" "$3" >>"$1"
+  fi
+}
+
 # Rewritten on every run. The line runs as root under cron; % is escaped for cron.
 install_cron() {
   local dir=$1 tmp esc
@@ -98,6 +107,9 @@ install_cron() {
   tmp=$(mktemp)
   printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n30 3 * * * root cd %s && ./backup.sh >>%s/backup.log 2>&1\n' "$esc" "$esc" >"$tmp"
   install -m 644 "$tmp" /etc/cron.d/transitloom-backup
+  # Every minute: tells the panel the updater is there and carries out an update asked for in the panel.
+  printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root %s/update.sh run\n' "$esc" >"$tmp"
+  install -m 644 "$tmp" /etc/cron.d/transitloom-update
   rm -f "$tmp"
 }
 
@@ -126,7 +138,7 @@ main() {
   chown -R 10001:10001 "$data"
   curl -fsSL "$base/compose.yaml" -o "$dir/compose.yaml.new" || die "Could not download compose.yaml: $base/compose.yaml"
   mv "$dir/compose.yaml.new" "$dir/compose.yaml"
-  for script in backup.sh restore.sh; do
+  for script in backup.sh restore.sh update.sh; do
     curl -fsSL "$base/$script" -o "$dir/$script.new" || die "Could not download $script: $base/$script"
     chmod 700 "$dir/$script.new"
     mv "$dir/$script.new" "$dir/$script"
@@ -160,21 +172,28 @@ main() {
   if [[ -d /etc/cron.d ]]; then
     install_cron "$dir"
   else
-    warn "/etc/cron.d was not found, so the nightly backup is not scheduled. Run $dir/backup.sh every day."
-  fi
-
-  if [[ -n $version ]]; then
-    [[ $version =~ ^[A-Za-z0-9._-]+$ ]] || die "Invalid version: $version"
-    if grep -q '^TRANSITLOOM_VERSION=' "$env_file"; then
-      sed -i "s/^TRANSITLOOM_VERSION=.*/TRANSITLOOM_VERSION=$version/" "$env_file"
-    else
-      printf 'TRANSITLOOM_VERSION=%s\n' "$version" >>"$env_file"
-    fi
+    warn "/etc/cron.d was not found, so the nightly backup and the panel's updates are not scheduled. Run $dir/backup.sh every day, and update with $dir/update.sh <version>."
   fi
 
   cd "$dir"
-  if ! { docker compose pull </dev/null && docker compose up -d --wait </dev/null; }; then
-    die "Installation failed. See the logs: cd $dir && docker compose logs --tail=100"
+  # Every install runs a release whose signature update.sh checked, pinned by digest; without a version, the newest.
+  if [[ -z $version ]]; then
+    version=$(./update.sh latest) || die "Could not find the latest release. Set TRANSITLOOM_VERSION and try again."
+  fi
+  local current
+  current=$(sed -n 's/^TRANSITLOOM_VERSION=//p' "$env_file" | tail -n 1)
+  if (( first )) || ! [[ $current =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    local digest
+    digest=$(./update.sh verify "$version") || die "Release $version could not be downloaded or its signature could not be verified."
+    set_env "$env_file" TRANSITLOOM_VERSION "$version"
+    set_env "$env_file" TRANSITLOOM_DIGEST "$digest"
+    docker compose up -d --wait </dev/null || die "Installation failed. See the logs: cd $dir && docker compose logs --tail=100"
+  elif [[ $current == "$version" ]]; then
+    # The same release: only a changed compose.yaml takes effect.
+    docker compose up -d --wait </dev/null || die "Restart failed. See the logs: cd $dir && docker compose logs --tail=100"
+  else
+    # A newer release goes through the updater, which takes a backup and returns to $current if $version fails.
+    ./update.sh "$version" </dev/null || exit 1
   fi
 
   if (( first )); then
@@ -190,7 +209,7 @@ main() {
     fi
     printf 'Share this link only with the person doing the setup.\n'
   else
-    printf 'Updated.\n'
+    printf 'Transitloom runs release %s.\n' "$version"
   fi
   printf 'Settings and passwords are in %s; keep this file private.\n' "$env_file"
   printf "Backups run every night at 03:30 and go to %s. See \"Backup and restore\" in the README to restore.\n" "$(sed -n 's/^BACKUP_DIR=//p' "$env_file" | tail -n 1)"

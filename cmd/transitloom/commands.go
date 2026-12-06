@@ -12,6 +12,7 @@ import (
 
 	"github.com/mertguney/transitloom/internal/cities"
 	"github.com/mertguney/transitloom/internal/license"
+	"github.com/mertguney/transitloom/internal/updates"
 )
 
 type command struct {
@@ -29,6 +30,7 @@ func init() {
 		"serve":   {0, "", "Start the server.", serve},
 		"migrate": {0, "", "Apply database migrations and exit.", func(ctx context.Context, _ []string) error { a, err := open(ctx); a.close(); return err }},
 		"help":    {0, "", "List the commands.", func(context.Context, []string) error { usage(); return nil }},
+		"version": {0, "", "Print the version.", func(context.Context, []string) error { fmt.Println(updates.Version); return nil }},
 
 		"city-create": {3, "<name> <engine-url> <modes>", "Create a city and print its API key. Modes: " + cities.ModeNames() + ".",
 			func(ctx context.Context, a []string) error {

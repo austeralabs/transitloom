@@ -30,6 +30,7 @@ jobs:
       - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
       - run: go test ./...
+      - run: deploy/update_test.sh
 
   web:
     runs-on: ubuntu-latest

@@ -120,8 +120,9 @@ export const docs: Record<Lang, DocSection[]> = {
       title: 'Güncelleme',
       body: (
         <>
-          <p>Kurulum komutunu yeniden çalıştırın. Betik en güncel dosyaları alır, imajları çeker, servisleri yeniden başlatır ve <code>.env</code> dosyasına dokunmaz. Sunucu yeniden başlarken rotalar, motorlar yeniden yüklenene kadar kısa süre kesilir; küçük bir şehirde bu saniyeler sürer.</p>
+          <p>Daha yeni bir sürüme geçmek için kurulum komutunu yeniden çalıştırın. Betik <code>.env</code> dosyasına dokunmaz. Aynı sürüm kuruluysa yalnızca servisleri yeniden başlatır; daha yeni bir sürümde güncelleyiciyi çalıştırır: önce yedek alır, yeni imajın imzasını denetler ve sunucuyu ona başlatır. Yeniden başlarken rotalar kısa süre kesilir.</p>
           <Command>{installCommand()}</Command>
+          <p>Yöneticiler güncellemeyi panelin <strong>Güncellemeler</strong> ekranından da yapabilir. Ekran daha yeni sürümleri notlarıyla listeler. <strong>Şimdi güncelle</strong> ya da <strong>Bu gece 02:00'de güncelle</strong> (sunucu saati) seçilebilir; güncelleme başlamadan istek iptal edilebilir. Yeni sürüm doğru başlamazsa önceki sürüm yeniden başlatılır; veritabanı değişmişse güncellemeden önce alınan yedek geri yüklenir. Panelden güncelleme için kurulumun <code>/etc/cron.d</code> altına yazdığı zamanlama gerekir. Bu zamanlaması olmayan sunucular kabukta <code>sudo /opt/transitloom/update.sh &lt;sürüm&gt;</code> komutuyla güncellenir. İnternet erişimi olmayan sunucuda <code>.env</code> dosyasına <code>TRANSITLOOM_UPDATE_CHECK=off</code> yazarak sürüm denetimini kapatın.</p>
         </>
       ),
     },
@@ -355,8 +356,9 @@ chmod 700 backup.sh restore.sh
       title: 'Updating',
       body: (
         <>
-          <p>Run the install command again. The script fetches the current files, pulls the images, restarts the services and leaves <code>.env</code> as it is. While the server restarts, routes are briefly down until the routing engines have loaded again, which takes seconds for a small city.</p>
+          <p>Run the install command again to move to a newer release. The script leaves <code>.env</code> as it is. On the same release it only restarts the services. For a newer one it runs the updater: it takes a backup, checks the new image's signature and restarts the server on it. Route planning stops for a few minutes while it restarts.</p>
           <Command>{installCommand()}</Command>
+          <p>Administrators can also update from the panel's <strong>Updates</strong> screen, which lists newer releases with their notes. Choose <strong>Update now</strong> or <strong>Update tonight at 02:00</strong> (server time). The request can be cancelled until the update starts. If the new version does not start, the previous one starts again; if the database had already changed, the backup taken before the update is restored. Panel updates need the cron schedule that the installer writes to <code>/etc/cron.d</code>. A server without it is updated from the shell with <code>sudo /opt/transitloom/update.sh 0.2.0</code>. On a server without internet access, set <code>TRANSITLOOM_UPDATE_CHECK=off</code> in <code>.env</code>.</p>
         </>
       ),
     },

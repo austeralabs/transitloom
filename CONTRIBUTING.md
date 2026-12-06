@@ -36,6 +36,16 @@ npm --prefix web test && npm --prefix web run lint && npm --prefix web run build
 - **Tests come with behaviour.** A change in what the server or the panel does comes with a test that shows it.
 - **Commit messages** start with a short sentence in the imperative ("Show the stop count in the history"), followed by why, when it is not obvious.
 
+## Releases
+
+A release is a version tag of the form `vX.Y.Z`. Write the release notes in the tag, because the panel shows them to administrators, so the tag must be annotated:
+
+```bash
+git tag -a v0.2.0 -m "Release notes" && git push origin v0.2.0
+```
+
+Pushing the tag runs `.github/workflows/release.yml`. It builds the image for amd64 and arm64 with that version, pushes it to GitHub Container Registry, signs it with cosign (keyless, for the workflow's identity) and creates the GitHub release from the tag's message. The release is created last, so the panels offer only releases whose image is signed. Servers accept only images signed for their tag by this workflow.
+
 ## Core and Enterprise
 
 Two places hold the Enterprise features, under the Transitloom Enterprise License: `ee/` and `web/src/panel/enterprise/`. Everything else is the AGPL core, and it stays that way: core features are not moved into the Enterprise folders.

@@ -18,4 +18,8 @@ We will acknowledge receipt, confirm the impact and coordinate a fix before publ
 Reports are welcome for everything in this repository:
 
 - The server, its panel, public feed endpoints and license/certificate handling (`cmd/`, `internal/`, `ee/`, `web/`).
-- The install, backup and restore scripts (`deploy/`, `scripts/`).
+- The install, backup, restore and update scripts (`deploy/`, `scripts/`).
+
+## Signed releases
+
+Release images are signed with Sigstore (cosign, keyless) by this repository's release workflow. The server's updater checks that signature for the release it installs, and the installed image is pinned by digest in `.env`, so a moved tag cannot change a running server. Report a problem with the signing or the release workflow privately, as above.

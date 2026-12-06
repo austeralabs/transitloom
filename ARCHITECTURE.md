@@ -55,6 +55,12 @@ source (file, URL or panel) ──► Feeds: download and validate ──► Edi
 - **Development:** `scripts/dev.sh` starts PostgreSQL, the server and the web app with a demo city. See CONTRIBUTING.md.
 - **One server:** `deploy/install.sh` installs `deploy/compose.yaml` (the server, which also serves HTTPS, and PostgreSQL) on Ubuntu, with nightly encrypted backups (`backup.sh`, `restore.sh`).
 
+## Updates
+
+`internal/updates` lists the newer releases from GitHub every six hours and shows them in the panel. When an administrator asks for an update, the server only writes the wanted version to `DATA_DIR/updates/request`. It has no access to Docker, on purpose. The host's `deploy/update.sh` runs every minute as root (from `/etc/cron.d/transitloom-update`), carries the request out, and is the only part that changes the image or `.env`. It reports in `DATA_DIR/updates/status.json`, which the panel reads, and touches `DATA_DIR/updates/updater` so the panel knows it is there.
+
+Before it switches, the script verifies the image with cosign: it must be signed by this repository's release workflow for exactly that tag. It takes a backup with `backup.sh`, then pins the image by digest in `.env`, so a moved tag cannot change a running install. If the new `api` does not come up, the old version starts again when the migrations did not change. If they did, the backup taken before the update is restored, because the old version cannot read the new schema. Downgrades are refused. `deploy/update_test.sh` runs in CI and covers these paths.
+
 ## Conventions
 
 Server code follows the rules in [internal/README.md](internal/README.md). The web app follows the rules in the section above and in CONTRIBUTING.md.

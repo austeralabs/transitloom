@@ -39,6 +39,8 @@ type Config struct {
 	HeartbeatURL string
 	// CertificateFile is the institution's own certificate, whose expiry is watched.
 	CertificateFile string
+	// UpdateCheck asks GitHub for new releases every few hours; TRANSITLOOM_UPDATE_CHECK=off turns it off.
+	UpdateCheck bool
 }
 
 // Load reads the environment. Only the database address is required.
@@ -57,6 +59,7 @@ func Load() (Config, error) {
 		AlertWebhook:    os.Getenv("TRANSITLOOM_ALERT_WEBHOOK"),
 		HeartbeatURL:    os.Getenv("TRANSITLOOM_HEARTBEAT_URL"),
 		CertificateFile: os.Getenv("TRANSITLOOM_CERTIFICATE_FILE"),
+		UpdateCheck:     os.Getenv("TRANSITLOOM_UPDATE_CHECK") != "off",
 	}
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("TRANSITLOOM_DATABASE_URL is not set")
@@ -82,6 +85,9 @@ func (c Config) FeedsDir() string     { return filepath.Join(c.DataDir, "feeds")
 func (c Config) MapsDir() string      { return filepath.Join(c.DataDir, "maps") }
 func (c Config) ReleasesDir() string  { return filepath.Join(c.DataDir, "releases") }
 func (c Config) BackupMarker() string { return filepath.Join(c.DataDir, "last-backup") }
+
+// UpdatesDir passes update requests to the updater on the host and holds its reports.
+func (c Config) UpdatesDir() string { return filepath.Join(c.DataDir, "updates") }
 
 // Motis is the MOTIS program.
 func (c Config) Motis() string { return filepath.Join(c.MotisDir, "motis") }
