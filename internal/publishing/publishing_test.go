@@ -18,11 +18,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/config"
-	"github.com/transitloom/transitloom/internal/platform/dbtest"
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/config"
+	"github.com/austeralabs/transitloom/internal/platform/dbtest"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 var today = time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)

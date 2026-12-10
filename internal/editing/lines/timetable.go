@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/transitloom/transitloom/internal/editing"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/editing"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
 )
 
 // importBodyLimit allows a timetable of the 5 MB limit, which is larger than httpx's JSON limit, plus its JSON.

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 // Alert is something an operator should look at. CityID is "" for messages about the install itself.

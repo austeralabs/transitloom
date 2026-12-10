@@ -15,13 +15,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/editing"
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/auth"
-	"github.com/transitloom/transitloom/internal/platform/gtfs"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/editing"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/auth"
+	"github.com/austeralabs/transitloom/internal/platform/gtfs"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 // Feeds is what the module needs from the feeds module.

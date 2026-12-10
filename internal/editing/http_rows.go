@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/auth"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/auth"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
 )
 
 const (

@@ -20,9 +20,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/transitloom/transitloom/internal/platform/db"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/platform/db"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 //go:embed migrations/*.sql

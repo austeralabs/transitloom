@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/platform/config"
-	"github.com/transitloom/transitloom/internal/platform/dbtest"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/platform/config"
+	"github.com/austeralabs/transitloom/internal/platform/dbtest"
 )
 
 const (

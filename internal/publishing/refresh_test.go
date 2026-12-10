@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/feeds"
 )
 
 // refreshWith replaces the source with one that has an extra stop, then refreshes the city.

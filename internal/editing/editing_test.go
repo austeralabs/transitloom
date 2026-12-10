@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/config"
-	"github.com/transitloom/transitloom/internal/platform/dbtest"
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/config"
+	"github.com/austeralabs/transitloom/internal/platform/dbtest"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 // noFeeds is a catalog with no upstream files, enough for the stored corrections.

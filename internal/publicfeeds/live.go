@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/feeds"
 )
 
 const (

@@ -1,4 +1,4 @@
-module github.com/transitloom/transitloom
+module github.com/austeralabs/transitloom
 
 go 1.25.0
 

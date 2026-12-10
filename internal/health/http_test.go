@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/auth"
-	"github.com/transitloom/transitloom/internal/platform/config"
-	"github.com/transitloom/transitloom/internal/platform/dbtest"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/auth"
+	"github.com/austeralabs/transitloom/internal/platform/config"
+	"github.com/austeralabs/transitloom/internal/platform/dbtest"
 )
 
 type fakeCities []*cities.City

@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/ids"
-	"github.com/transitloom/transitloom/internal/realtime"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/realtime"
 )
 
 // sampleGTFS is the schedule the tests publish: trip T1 of route R1 at 09:10 to 09:20 local, every day.

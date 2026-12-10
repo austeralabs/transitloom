@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
 )
 
 const (

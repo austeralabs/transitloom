@@ -9,7 +9,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/feeds"
 )
 
 // RefreshOutcome says what a refresh did for one city.

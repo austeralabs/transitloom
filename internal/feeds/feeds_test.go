@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 func TestFeedsByCityAndRealtimeAddress(t *testing.T) {

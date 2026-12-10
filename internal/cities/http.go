@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
 )
 
 // KeyHeader carries the API key on /v1 requests.

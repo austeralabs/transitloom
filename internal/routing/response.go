@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/cities"
 )
 
 // Our own response format. Customers build on it, so it exposes none of the engine's identifiers.

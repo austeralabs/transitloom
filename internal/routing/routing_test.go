@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/cities"
 )
 
 const trip = "/v1/plan?from=38.4189,27.1287&to=38.462,27.216&time=2026-11-03T05:00:00Z"

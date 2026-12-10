@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/platform/gtfs"
-	"github.com/transitloom/transitloom/internal/routing"
+	"github.com/austeralabs/transitloom/internal/platform/gtfs"
+	"github.com/austeralabs/transitloom/internal/routing"
 )
 
 const (

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/transitloom/transitloom/internal/platform/config"
-	"github.com/transitloom/transitloom/internal/platform/dbtest"
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/platform/config"
+	"github.com/austeralabs/transitloom/internal/platform/dbtest"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 const cleanReport = `{"summary":{"feedInfo":{"feedServiceWindowStart":"2026-01-01","feedServiceWindowEnd":"2999-12-31"}},"notices":[]}`

@@ -13,7 +13,7 @@ const STEPS: Record<UpdateStep, string> = {
   restore: msg('restoring the backup'),
 }
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
-const INSTALL_COMMAND = 'curl -fsSL https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/install.sh | sudo bash'
+const INSTALL_COMMAND = 'curl -fsSL https://raw.githubusercontent.com/austeralabs/transitloom/main/deploy/install.sh | sudo bash'
 
 const dateOnly = (value: string) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(value))
 const dateTime = (value: string) => new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))

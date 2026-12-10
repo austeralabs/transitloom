@@ -14,7 +14,7 @@ import (
 	_ "time/tzdata" // zones for servers without a system tz database
 	"unicode/utf8"
 
-	"github.com/transitloom/transitloom/internal/platform/gtfs"
+	"github.com/austeralabs/transitloom/internal/platform/gtfs"
 )
 
 const (

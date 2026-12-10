@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/auth"
-	"github.com/transitloom/transitloom/internal/platform/gtfs"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
-	"github.com/transitloom/transitloom/internal/publishing"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/auth"
+	"github.com/austeralabs/transitloom/internal/platform/gtfs"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/publishing"
 )
 
 // publishImpact says how riders' lines, served stops and trip counts change compared with the running release.

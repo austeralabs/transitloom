@@ -10,11 +10,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/accounts"
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/auth"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/accounts"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/auth"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 const (

@@ -26,10 +26,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/platform/config"
-	"github.com/transitloom/transitloom/internal/platform/httpx"
-	"github.com/transitloom/transitloom/internal/platform/process"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/platform/config"
+	"github.com/austeralabs/transitloom/internal/platform/httpx"
+	"github.com/austeralabs/transitloom/internal/platform/process"
 )
 
 // Accounts is what the wizard needs from the accounts module.

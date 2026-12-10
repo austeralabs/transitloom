@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/feeds"
-	"github.com/transitloom/transitloom/internal/platform/ids"
-	"github.com/transitloom/transitloom/internal/realtime"
-	"github.com/transitloom/transitloom/internal/routing"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/feeds"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/realtime"
+	"github.com/austeralabs/transitloom/internal/routing"
 )
 
 func TestStopIsFoundByCodeOrSignNumberAndPanelIDIsNoCode(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/cities"
-	"github.com/transitloom/transitloom/internal/license"
-	"github.com/transitloom/transitloom/internal/updates"
+	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/license"
+	"github.com/austeralabs/transitloom/internal/updates"
 )
 
 type command struct {

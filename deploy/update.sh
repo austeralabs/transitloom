@@ -11,7 +11,7 @@
 set -euo pipefail
 export LC_ALL=C
 
-readonly REPOSITORY=transitloom/transitloom
+readonly REPOSITORY=austeralabs/transitloom
 readonly APP_UID=10001
 # cosign checks the signatures. Its download is pinned to these checksums.
 readonly COSIGN_VERSION=v3.1.4

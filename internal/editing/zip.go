@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/transitloom/transitloom/internal/platform/gtfs"
+	"github.com/austeralabs/transitloom/internal/platform/gtfs"
 )
 
 // withZip opens the zip at path and calls fn with it; the zip is closed afterwards.

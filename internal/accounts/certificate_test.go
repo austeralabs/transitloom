@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/austeralabs/transitloom/internal/platform/ids"
 )
 
 // testPKI makes a CA and a leaf for names, valid from notBefore to notAfter. It returns the CA pool, the
