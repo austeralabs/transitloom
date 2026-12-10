@@ -1,6 +1,6 @@
 # Transitloom brand
 
-All brand decisions live here. Colors and fonts in code are the tokens at the top of `src/styles.css`; the mark is `src/Logo.tsx`, and `public/favicon.svg` is its small form, without the stop.
+Colors and fonts in code are the tokens at the top of `src/styles.css`. The public site and docs share their surface tokens in `src/public.css`. The mark is `src/Logo.tsx`. The favicon uses its small form without the stop.
 
 ## Idea
 
@@ -34,7 +34,7 @@ Both are bundled, so a page loads no font from a third party.
 
 ## Motion
 
-One idea: a shuttle weaving. A thread runs down the page and crosses it between sections, its shuttle turning into a bus, a metro, a tram, a ferry and a cable car on the way across; the data path untangles into lines as the page scrolls, or at a click on a step, and a chosen trip is woven over the cloth. All of it is on the public site only. Text never waits for an animation, the page is held only for the data path's short scroll, and with reduced motion the page is complete and still. The panel moves only to show that something happened.
+The public site uses transit diagrams to show how a feed becomes a route. The sample network changes with the journey option, and the feed diagram changes when a publishing step is selected. Both can be explored at the reader’s pace. The panel moves only to show that something happened.
 
 ## Voice
 
@@ -42,5 +42,5 @@ One idea: a shuttle weaving. A thread runs down the page and crosses it between 
 - Promise only what the product does: no invented numbers, customers or percentages.
 - An error says what is wrong and how to fix it.
 - A stop code is never merged into a stop name.
-- The site opens on two paths, the cloud and your own server, and the docs are one page beside it.
-- Turkish is the source language. English follows it in `src/i18n.en.ts`; a test fails when a text has no translation.
+- The site opens on two paths, installing on your own server and the open-source code, and the docs are one page beside it.
+- English is the source language. Turkish translations live in `src/i18n.tr.ts`; a test fails when a text has no translation.

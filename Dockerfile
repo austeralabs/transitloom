@@ -6,6 +6,8 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ .
 RUN npm run build
+# transitloom.com's page has no place on an installed server.
+RUN rm dist/site.html
 
 FROM golang:1.25-bookworm AS build
 WORKDIR /src

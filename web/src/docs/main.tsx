@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/bricolage-grotesque'
 import '../styles.css'
-import '../panel/panel.css'
+import '../public.css'
 import './docs.css'
 import { DocsPage } from './DocsPage'
 

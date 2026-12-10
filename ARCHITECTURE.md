@@ -9,7 +9,7 @@ A short map of Transitloom for people about to change it. The README says what i
 | `cmd/transitloom` | One Go binary: the HTTP server, the nightly refresh and the command line (`go run ./cmd/transitloom help`). The image is built from the root `Dockerfile`, which also builds the web app into the binary and adds MOTIS and the GTFS validator. |
 | `internal/<module>` | The server's modules. Each owns its tables, in its own PostgreSQL schema. |
 | `ee/<module>` | Enterprise modules: users, history and publish approval. |
-| `web` | One React and TypeScript app built by Vite into four pages: the data panel with its route preview (`panel.html`), the setup wizard (`setup.html`), the docs (`docs.html`) and the landing page (`index.html`). |
+| `web` | One React and TypeScript app built by Vite into the data panel with its route preview (`panel.html`), the setup wizard (`setup.html`), the docs (`docs.html`), and `index.html`, which leads to the panel. `site.html` is transitloom.com; `web/site.Dockerfile` serves it and the docs on their own, and the server image leaves it out. |
 | PostgreSQL | All state that is not a file. |
 | Files under `DATA_DIR` | Feed files, prepared maps, and the releases built for the routing engine. |
 | [MOTIS](https://github.com/motis-project/motis) | The routing engine, one process per active release, run inside the image by `internal/engine`. |
@@ -47,7 +47,7 @@ source (file, URL or panel) ──► Feeds: download and validate ──► Edi
 
 - `web/src/App.tsx` is the route preview, opened inside the panel.
 - `web/src/panel` is the data panel; `adminApi.ts` is its client for `/admin/v1`. `web/src/panel/enterprise` holds the Enterprise screens.
-- `web/src/setup` is the wizard, `web/src/docs` the docs, and `index.html` the landing page.
+- `web/src/setup` is the wizard, `web/src/docs` the docs, and `web/src/site` the transitloom.com page.
 - Every visible text goes through `t()` or `msg()` from `web/src/i18n.ts`. English is the source; Turkish is in `web/src/i18n.tr.ts`, including the Turkish for the server's messages.
 
 ## Running it

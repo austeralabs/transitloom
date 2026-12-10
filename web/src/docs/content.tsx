@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import type { Lang } from '../i18n'
-import { Command } from './Command'
+import { Command, DEPLOY_URL, installCommand } from './Command'
+import { REPOSITORY } from './DocsHeader'
+
+const contributing = REPOSITORY + '/blob/main/CONTRIBUTING.md'
+const releases = REPOSITORY + '/releases'
 
 export type DocSection = { id: string; title: string; body: ReactNode }
-
-/** Each site serves its own installer, so the command always names the address it was read from. */
-const installCommand = () => `curl -fsSL ${window.location.origin}/install.sh | sudo bash`
 
 // shortcut: the text is written here twice instead of in a docs tool, while it is one page; move it to Markdown files if it grows into many pages.
 export const docs: Record<Lang, DocSection[]> = {
@@ -16,7 +17,7 @@ export const docs: Record<Lang, DocSection[]> = {
       body: (
         <>
           <p>Transitloom, kurumunuzun toplu taşıma verisini hazırlar, denetler ve Google Haritalar, Moovit gibi uygulamalara yayınlar. Yayındaki veri, panelin genel bakışında listelenen kurum başına sabit GTFS ve GTFS-RT adreslerinden anahtarsız sunulur; bu adresleri uygulamalara siz verirsiniz.</p>
-          <p>Transitloom Ubuntu sunucunuza tek komutla kurulur ve işletmesi sizdedir. İlk sürüm yayımlandığında aşağıdaki komut çalışır hale gelecek.</p>
+          <p>Transitloom Ubuntu sunucunuzda çalışır. <a href="#install">Kurulum betiğini</a> çalıştırmadan önce <a href={releases}>yayımlanmış bir sürüm</a> olup olmadığını kontrol edin.</p>
         </>
       ),
     },
@@ -48,7 +49,7 @@ export const docs: Record<Lang, DocSection[]> = {
             <li>Yedek parolası bir kez gösterilir. Sunucu dışında bir yere kaydedin.</li>
           </ul>
           <p>Soru sormadan ya da belirli bir sürümü kurmak için:</p>
-          <Command>{`curl -fsSL ${window.location.origin}/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=harita.ornek.com bash`}</Command>
+          <Command>{`curl -fsSL ${DEPLOY_URL}/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=harita.ornek.com bash`}</Command>
         </>
       ),
     },
@@ -120,7 +121,7 @@ export const docs: Record<Lang, DocSection[]> = {
       title: 'Güncelleme',
       body: (
         <>
-          <p>Daha yeni bir sürüme geçmek için kurulum komutunu yeniden çalıştırın. Betik <code>.env</code> dosyasına dokunmaz. Aynı sürüm kuruluysa yalnızca servisleri yeniden başlatır; daha yeni bir sürümde güncelleyiciyi çalıştırır: önce yedek alır, yeni imajın imzasını denetler ve sunucuyu ona başlatır. Yeniden başlarken rotalar kısa süre kesilir.</p>
+          <p>Daha yeni bir sürüme geçmek için kurulum komutunu yeniden çalıştırın. Betik <code>.env</code> dosyasına dokunmaz. Aynı sürüm kuruluysa yalnızca servisleri yeniden başlatır; daha yeni bir sürümde güncelleyiciyi çalıştırır: yeni imajı indirir, imzasını denetler, yedek alır ve sunucuyu yeni imajla başlatır. Yeniden başlarken rotalar kısa süre kesilir.</p>
           <Command>{installCommand()}</Command>
           <p>Yöneticiler güncellemeyi panelin <strong>Güncellemeler</strong> ekranından da yapabilir. Ekran daha yeni sürümleri notlarıyla listeler. <strong>Şimdi güncelle</strong> ya da <strong>Bu gece 02:00'de güncelle</strong> (sunucu saati) seçilebilir; güncelleme başlamadan istek iptal edilebilir. Yeni sürüm doğru başlamazsa önceki sürüm yeniden başlatılır; veritabanı değişmişse güncellemeden önce alınan yedek geri yüklenir. Panelden güncelleme için kurulumun <code>/etc/cron.d</code> altına yazdığı zamanlama gerekir. Bu zamanlaması olmayan sunucular kabukta <code>sudo /opt/transitloom/update.sh &lt;sürüm&gt;</code> komutuyla güncellenir. İnternet erişimi olmayan sunucuda <code>.env</code> dosyasına <code>TRANSITLOOM_UPDATE_CHECK=off</code> yazarak sürüm denetimini kapatın.</p>
         </>
@@ -138,9 +139,9 @@ export const docs: Record<Lang, DocSection[]> = {
           <p>Önce kurulum betiğini çalıştırmayın: geri yükleme kendi <code>.env</code> dosyasını getirir. Yedek dosyasını sunucuya kopyaladıktan sonra:</p>
           <pre className="sample"><code>{`apt-get install -y docker.io docker-compose-v2
 mkdir -p /opt/transitloom && cd /opt/transitloom
-curl -fsSLO ${window.location.origin}/compose.yaml
-curl -fsSLO ${window.location.origin}/backup.sh
-curl -fsSLO ${window.location.origin}/restore.sh
+curl -fsSLO ${DEPLOY_URL}/compose.yaml
+curl -fsSLO ${DEPLOY_URL}/backup.sh
+curl -fsSLO ${DEPLOY_URL}/restore.sh
 chmod 700 backup.sh restore.sh
 ./restore.sh transitloom-20261104-033000.tl.enc`}</code></pre>
           <p>Betik önce parolayı ve dosyanın bütünlüğünü denetler, neyin değişeceğini söyleyip onay ister. Motorlar yedekte yoktur; geri yükleme sonunda <code>docker compose exec api transitloom republish-all</code> ile onları çalıştıkları veriden yeniden kurar. Bu bitene kadar rotalar kapalıdır. Veri klasörünün sahipliğini de kapsayıcının kullanıcısına (10001) verir.</p>
@@ -244,6 +245,20 @@ chmod 700 backup.sh restore.sh
         </>
       ),
     },
+
+    {
+      id: 'contributing',
+      title: 'Katkıda bulunma',
+      body: (
+        <>
+          <p>Bir GTFS kaynağında sorun bulduysanız, GitHub kaydına yeniden üretme adımlarını ve paylaşılabilir küçük bir veri örneği ekleyin. Çeviri ve dokümantasyon katkıları da kabul edilir.</p>
+          <h3>Projeyi yerel olarak çalıştırma</h3>
+          <p>Depoyu klonlayın ve Go 1.25 veya üstünü, Node.js 22’yi ve Docker’ı kurun. Depo kökünde aşağıdaki komutu çalıştırın. Betik PostgreSQL’i, sunucuyu ve web uygulamasını başlatır, ilk çalıştırmada bir örnek şehir oluşturur.</p>
+          <Command>scripts/dev.sh</Command>
+          <p>Test komutları ve katkı süreci için <a href={contributing}>katkı rehberine</a> bakın.</p>
+        </>
+      ),
+    },
   ],
   en: [
     {
@@ -252,7 +267,7 @@ chmod 700 backup.sh restore.sh
       body: (
         <>
           <p>Transitloom prepares and checks your agency’s transit data and publishes it to apps such as Google Maps and Moovit. Published data is served without a key from fixed GTFS and GTFS-RT addresses, one set per agency, listed on the panel’s overview; you give these addresses to the apps.</p>
-          <p>Transitloom is installed on your Ubuntu server with one command, and you run it. The command below starts working when the first release is published.</p>
+          <p>Transitloom runs on your Ubuntu server. Before running the <a href="#install">installer</a>, check that a <a href={releases}>release</a> is available.</p>
         </>
       ),
     },
@@ -284,7 +299,7 @@ chmod 700 backup.sh restore.sh
             <li>The backup passphrase is shown once. Save it away from the server.</li>
           </ul>
           <p>To install without questions, or a specific version:</p>
-          <Command>{`curl -fsSL ${window.location.origin}/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=map.example.com bash`}</Command>
+          <Command>{`curl -fsSL ${DEPLOY_URL}/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=map.example.com bash`}</Command>
         </>
       ),
     },
@@ -356,7 +371,7 @@ chmod 700 backup.sh restore.sh
       title: 'Updating',
       body: (
         <>
-          <p>Run the install command again to move to a newer release. The script leaves <code>.env</code> as it is. On the same release it only restarts the services. For a newer one it runs the updater: it takes a backup, checks the new image's signature and restarts the server on it. Route planning stops for a few minutes while it restarts.</p>
+          <p>Run the install command again to move to a newer release. The script leaves <code>.env</code> as it is. On the same release it only restarts the services. For a newer one it runs the updater: it downloads the new image, checks its signature, takes a backup and restarts the server on it. Route planning stops for a few minutes while it restarts.</p>
           <Command>{installCommand()}</Command>
           <p>Administrators can also update from the panel's <strong>Updates</strong> screen, which lists newer releases with their notes. Choose <strong>Update now</strong> or <strong>Update tonight at 02:00</strong> (server time). The request can be cancelled until the update starts. If the new version does not start, the previous one starts again; if the database had already changed, the backup taken before the update is restored. Panel updates need the cron schedule that the installer writes to <code>/etc/cron.d</code>. A server without it is updated from the shell with <code>sudo /opt/transitloom/update.sh 0.2.0</code>. On a server without internet access, set <code>TRANSITLOOM_UPDATE_CHECK=off</code> in <code>.env</code>.</p>
         </>
@@ -374,9 +389,9 @@ chmod 700 backup.sh restore.sh
           <p>Do not run the installer first: the restore brings its own <code>.env</code>. After copying the backup file to the server:</p>
           <pre className="sample"><code>{`apt-get install -y docker.io docker-compose-v2
 mkdir -p /opt/transitloom && cd /opt/transitloom
-curl -fsSLO ${window.location.origin}/compose.yaml
-curl -fsSLO ${window.location.origin}/backup.sh
-curl -fsSLO ${window.location.origin}/restore.sh
+curl -fsSLO ${DEPLOY_URL}/compose.yaml
+curl -fsSLO ${DEPLOY_URL}/backup.sh
+curl -fsSLO ${DEPLOY_URL}/restore.sh
 chmod 700 backup.sh restore.sh
 ./restore.sh transitloom-20261104-033000.tl.enc`}</code></pre>
           <p>The script first checks the passphrase and that the file is complete, then says what will change and asks you to confirm. Engines are not in the backup; at the end the script rebuilds them from the data they were running, with <code>docker compose exec api transitloom republish-all</code>, and routes are down until that finishes. It also gives the data folder back to the container’s user (uid 10001).</p>
@@ -477,6 +492,20 @@ chmod 700 backup.sh restore.sh
           <p>The token in the link is wrong, or the wizard has finished. The right token is <code>TRANSITLOOM_SETUP_TOKEN</code> in <code>.env</code>.</p>
           <h3>Live times do not appear</h3>
           <p>Check that you published after setting the address, and that trip numbers in the live data match the published data.</p>
+        </>
+      ),
+    },
+
+    {
+      id: 'contributing',
+      title: 'Contributing',
+      body: (
+        <>
+          <p>When a GTFS feed exposes a problem, include the steps to reproduce it and a small, shareable data sample in the GitHub issue. Translation and documentation contributions are also welcome.</p>
+          <h3>Run the project locally</h3>
+          <p>Clone the repository and install Go 1.25 or newer, Node.js 22 and Docker. Run the command below from the repository root. It starts PostgreSQL, the server and the web app, and creates a demo city on the first run.</p>
+          <Command>scripts/dev.sh</Command>
+          <p>See the <a href={contributing}>contribution guide</a> for test commands and the contribution workflow.</p>
         </>
       ),
     },

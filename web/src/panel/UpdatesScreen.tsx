@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { locale, msg, t } from '../i18n'
 import { AdminError, UnauthorizedError, type AdminApi, type UpdateStatus, type UpdateStep } from './adminApi'
 import { useConfirm } from './Dialog'
+import { installCommand } from '../docs/Command'
 
 const STEPS: Record<UpdateStep, string> = {
   verify: msg('checking the release signature'),
@@ -13,7 +14,6 @@ const STEPS: Record<UpdateStep, string> = {
   restore: msg('restoring the backup'),
 }
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
-const INSTALL_COMMAND = 'curl -fsSL https://raw.githubusercontent.com/austeralabs/transitloom/main/deploy/install.sh | sudo bash'
 
 const dateOnly = (value: string) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(value))
 const dateTime = (value: string) => new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
@@ -115,7 +115,7 @@ export function UpdatesScreen({ api, onUnauthorized }: { api: AdminApi; onUnauth
           {!status.updater && (
             <>
               <p className="notice">{t('Updates from the panel are not available on this server. Run the install command on the server to update:')}</p>
-              <p><code style={{ overflowWrap: 'anywhere' }}>{INSTALL_COMMAND}</code></p>
+              <p><code style={{ overflowWrap: 'anywhere' }}>{installCommand()}</code></p>
             </>
           )}
 

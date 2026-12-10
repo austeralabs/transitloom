@@ -15,9 +15,10 @@ globalThis.document = { documentElement: element, getElementById: () => null }
 
 const pages = {
   'docs.html': ['/src/docs/DocsPage.tsx', 'DocsPage'],
+  'site.html': ['/src/site/SitePage.tsx', 'SitePage'],
 }
 
-const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' })
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' })
 try {
   for (const [file, [module, name]] of Object.entries(pages)) {
     const markup = renderToString(createElement((await vite.ssrLoadModule(module))[name]))

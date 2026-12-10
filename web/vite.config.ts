@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     worker: { format: 'es' },
     build: {
-      rolldownOptions: { input: ['index.html', 'panel.html', 'setup.html', 'docs.html'] },
+      rolldownOptions: { input: ['index.html', 'panel.html', 'setup.html', 'docs.html', 'site.html'] },
     },
     server: { proxy },
     preview: { proxy },
