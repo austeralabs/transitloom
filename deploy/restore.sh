@@ -77,7 +77,7 @@ replace_data() {
   mkdir -p -- "$(dirname -- "$target")"
   rm -rf -- "$new"
   mkdir -- "$new"
-  if ! decrypt "$archive" | tar -xpf - -C "$new" --strip-components=1 data; then
+  if ! decrypt "$archive" | tar -xpf - --no-same-owner -C "$new" --strip-components=1 data; then
     rm -rf -- "$new"
     die "The data directory could not be unpacked. $target is unchanged, but the database was restored, so try the backup again."
   fi

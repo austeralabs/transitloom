@@ -19,7 +19,25 @@ const cleanReport = `{"summary":{"feedInfo":{"feedServiceWindowStart":"2026-01-0
 
 func newModule(t *testing.T, validator string) *Module {
 	t.Helper()
-	return New(dbtest.New(t, Migrations()), config.Config{DataDir: t.TempDir(), ValidatorScript: validator})
+	m := New(dbtest.New(t, Migrations()), config.Config{DataDir: t.TempDir(), ValidatorScript: validator})
+	// The test servers listen on loopback, which the real client refuses.
+	m.client = &http.Client{}
+	return m
+}
+
+func TestDownloadRefusesNonPublicAddresses(t *testing.T) {
+	var asked bool
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer srv.Close()
+	m := New(dbtest.New(t, Migrations()), config.Config{DataDir: t.TempDir(), ValidatorScript: "/nonexistent/validator"})
+	feed := createFeed(t, m, ids.New(), "bus")
+	c, err := m.Check(context.Background(), feed.ID, srv.URL+"/gtfs.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.RejectionCode != RejectDownloadFailed || asked {
+		t.Fatalf("a loopback address was requested: %+v", c)
+	}
 }
 
 // script writes a validator stand-in whose body runs with the arguments zip, output directory and date.

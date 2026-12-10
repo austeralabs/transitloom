@@ -132,10 +132,13 @@ main() {
     choose_host
   fi
 
-  mkdir -p "$dir" "$data/certs"
-  chmod 700 "$dir" "$data/certs"
+  mkdir -p "$dir" "$data"
+  chmod 700 "$dir"
   # The server runs as user 10001 inside its container, and keeps all its files here.
   chown -R 10001:10001 "$data"
+  # As the container's user: root must not follow a link the container may have put in its own directory.
+  setpriv --reuid=10001 --regid=10001 --clear-groups -- sh -c 'mkdir -p -- "$1/certs" && chmod 700 -- "$1/certs"' sh "$data" \
+    || die "Could not prepare $data/certs."
   curl -fsSL "$base/compose.yaml" -o "$dir/compose.yaml.new" || die "Could not download compose.yaml: $base/compose.yaml"
   mv "$dir/compose.yaml.new" "$dir/compose.yaml"
   for script in backup.sh restore.sh update.sh; do

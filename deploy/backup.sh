@@ -94,16 +94,17 @@ main() {
   docker compose exec -T postgres pg_dump -Fc -U transitloom -d transitloom >"$work/db.dump" \
     || die "The database could not be dumped. Is the postgres service running? Check: docker compose ps postgres"
   cp -- .env "$work/env"
-  ln -s -- "$data" "$work/data"
 
   stamp=$(date +%Y%m%d-%H%M%S)
   name="transitloom-$stamp.tl.enc"
   partial="$backup_dir/.$name.part"
   # Temporary maps and uploads are left out, and so is what an engine imported, which publishing rebuilds. A
   # release keeps its feed files, which the public feed addresses serve.
-  tar -C "$work" -h -cf - --exclude='data/maps/source.osm.pbf' --exclude='data/maps/upload.zip' \
-    --exclude='data/releases/*/data' --exclude='data/releases/*/map.osm.pbf' --exclude='data/releases/*/*.log' \
-    --exclude='data/releases/*/engine.lock' db.dump env data \
+  # The data directory belongs to the container, so symlinks in it are stored as links and never followed: root
+  # must not copy host files the container points at. Its entries are named data/... in the archive.
+  tar -cf - -C "$work" db.dump env -C "$data" --transform='s,^\.,data,S' \
+    --exclude='./maps/source.osm.pbf' --exclude='./maps/upload.zip' --exclude='./releases/*/data' \
+    --exclude='./releases/*/map.osm.pbf' --exclude='./releases/*/*.log' --exclude='./releases/*/engine.lock' . \
     | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -out "$partial" \
     || die "The backup could not be written."
 
@@ -131,8 +132,10 @@ main() {
 
   now=$(date '+%Y-%m-%d %H:%M:%S')
   printf '%s\n' "$now" >"$backup_dir/last-success"
-  # The monitor reads this file's write time to tell when the last backup was.
-  printf '%s\n' "$now" >"$data/last-backup"
+  # The monitor reads this file's write time to tell when the last backup was. Touched as the container's user, because
+  # root must not write through a link the container may have put in its place.
+  setpriv --reuid=10001 --regid=10001 --clear-groups -- touch -- "$data/last-backup" \
+    || warn "Could not record the backup time in $data/last-backup; the panel may report the backup as missing."
   size=$(du -h -- "$file" | cut -f1)
   printf 'Backup taken: %s (%s)\n' "$name" "$size"
 }

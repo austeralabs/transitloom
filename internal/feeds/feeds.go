@@ -51,10 +51,12 @@ type Module struct {
 
 func New(pool *pgxpool.Pool, cfg config.Config) *Module {
 	return &Module{
-		pool:             pool,
-		dir:              cfg.FeedsDir(),
-		validator:        cfg.ValidatorScript,
-		client:           &http.Client{Timeout: 5 * time.Minute},
+		pool:      pool,
+		dir:       cfg.FeedsDir(),
+		validator: cfg.ValidatorScript,
+		// Every connection, redirects and later refreshes included, may reach only public addresses: a feed address
+		// is given in the panel, and must not make this server request its own network.
+		client:           &http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{DialContext: PublicOnlyDialer.DialContext}},
 		maxDownload:      500_000_000,
 		maxUncompressed:  5_000_000_000,
 		validatorTimeout: 10 * time.Minute,
