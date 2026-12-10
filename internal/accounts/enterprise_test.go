@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 func TestUsersListsOnlyTheCity(t *testing.T) {

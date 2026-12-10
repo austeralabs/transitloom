@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mertguney/transitloom/internal/platform/gtfs"
+	"github.com/transitloom/transitloom/internal/platform/gtfs"
 )
 
 // TripSummary describes a trip for the trip list, with its problems counted.

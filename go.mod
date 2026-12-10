@@ -1,4 +1,4 @@
-module github.com/mertguney/transitloom
+module github.com/transitloom/transitloom
 
 go 1.25.0
 

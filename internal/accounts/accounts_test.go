@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/cities"
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/config"
-	"github.com/mertguney/transitloom/internal/platform/dbtest"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/platform/dbtest"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 // fakeCities keeps hosts in memory; the cities module has its own tests.

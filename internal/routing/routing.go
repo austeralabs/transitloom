@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mertguney/transitloom/internal/cities"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
 )
 
 // StopCodes finds stops by code or sign number, which the engine's own search does not know. It answers from

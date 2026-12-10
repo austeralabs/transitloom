@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/platform/config"
 )
 
 var fixedNow = time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)

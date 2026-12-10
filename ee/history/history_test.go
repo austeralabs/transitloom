@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mertguney/transitloom/internal/accounts"
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/license"
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/config"
-	"github.com/mertguney/transitloom/internal/platform/dbtest"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/accounts"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/license"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/platform/dbtest"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 type fakeFeeds struct{ list []*feeds.Feed }

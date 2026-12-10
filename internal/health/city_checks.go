@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/mertguney/transitloom/internal/cities"
+	"github.com/transitloom/transitloom/internal/cities"
 )
 
 // cityState is what the checks remember about one city between runs.

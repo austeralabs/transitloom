@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mertguney/transitloom/internal/engine"
-	"github.com/mertguney/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/engine"
+	"github.com/transitloom/transitloom/internal/platform/config"
 )
 
 func init() {

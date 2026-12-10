@@ -15,13 +15,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mertguney/transitloom/internal/cities"
-	"github.com/mertguney/transitloom/internal/editing"
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/gtfs"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/transitloom/transitloom/internal/editing"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/gtfs"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 // Feeds is what the module needs from the feeds module.

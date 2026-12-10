@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mertguney/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
 )
 
 //go:embed all:dist

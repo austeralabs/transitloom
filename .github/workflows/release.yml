@@ -33,7 +33,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/mertguney/transitloom
+          images: ghcr.io/transitloom/transitloom
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest
@@ -52,7 +52,7 @@ jobs:
         with:
           cosign-release: v3.1.4
 
-      - run: cosign sign --yes "ghcr.io/mertguney/transitloom@${DIGEST}"
+      - run: cosign sign --yes "ghcr.io/transitloom/transitloom@${DIGEST}"
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
 

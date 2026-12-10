@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
 )
 
 const maxPEMLength = 64 * 1024

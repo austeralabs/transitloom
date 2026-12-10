@@ -10,11 +10,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
-	"github.com/mertguney/transitloom/internal/platform/ids"
-	"github.com/mertguney/transitloom/internal/publishing"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/publishing"
 )
 
 // PanelFeeds is what the panel's feed endpoints need of the feeds module. The signatures are those of *feeds.Module.

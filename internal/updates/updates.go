@@ -21,15 +21,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/platform/config"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
 )
 
 // Version is the running release, set at build time: go build -ldflags "-X .../internal/updates.Version=0.2.0".
 var Version = "dev"
 
 // Repository is where releases are published; the update check reads its release list.
-const Repository = "mertguney/transitloom"
+const Repository = "transitloom/transitloom"
 
 const (
 	checkEvery = 6 * time.Hour

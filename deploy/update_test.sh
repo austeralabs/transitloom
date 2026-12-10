@@ -54,7 +54,7 @@ setup() {
 echo "docker $*" >>"$STATE/calls"
 case "$*" in
   "pull -q "*) exit 0 ;;
-  "image inspect "*) echo "ghcr.io/mertguney/transitloom@sha256:$(printf 'a%.0s' {1..64})" ;;
+  "image inspect "*) echo "ghcr.io/transitloom/transitloom@sha256:$(printf 'a%.0s' {1..64})" ;;
   "compose exec -T postgres "*) cat "$STATE/migrations" ;;
   "compose exec -T api transitloom version") cat "$STATE/running" ;;
   "compose up -d --wait --wait-timeout 600 api")
@@ -111,7 +111,7 @@ expect_status done check
 expect_env TRANSITLOOM_VERSION 0.3.0
 expect_env TRANSITLOOM_DIGEST "sha256:$(printf 'a%.0s' {1..64})"
 expect_call backup
-expect_call 'release\.yml@refs/tags/v0\.3\.0$ ghcr.io/mertguney/transitloom@sha256:'
+expect_call 'release\.yml@refs/tags/v0\.3\.0$ ghcr.io/transitloom/transitloom@sha256:'
 [[ ! -e $dir/data/updates/request ]] || fail "the request was not taken"
 [[ -e $dir/data/updates/updater ]] || fail "no heartbeat"
 

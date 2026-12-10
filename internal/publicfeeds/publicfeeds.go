@@ -16,11 +16,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/cities"
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
-	"github.com/mertguney/transitloom/internal/platform/ids"
-	"github.com/mertguney/transitloom/internal/realtime"
+	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/realtime"
 )
 
 // VehicleKeyHeader carries a feed's vehicle key. The city's API key is not accepted: API customers may read routes, not write positions.

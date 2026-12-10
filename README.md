@@ -74,12 +74,12 @@ Requires a Linux server running Ubuntu, with ports 80 and 443 reaching it. The s
 Install with one command, as root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/install.sh | sudo bash
 ```
 
 The script checks the server and asks for the domain the city's panel will use. Leave it empty to start on the server's IP address: the link then opens on port 8081 over plain HTTP, so keep that port inside the institution's network and bind a domain from the panel afterwards. If Docker is missing, it asks before installing `docker.io` and `docker-compose-v2` with apt. It keeps everything in `/opt/transitloom`: `compose.yaml`, and `.env`, which holds the generated passwords and is readable by root only. Feeds, maps and releases go to `/var/lib/transitloom`, which is owned by uid 10001: the container runs as a non-root user with that id. At the end it prints the setup wizard's link, with its token.
 
-To install a release, or to run without questions, set `TRANSITLOOM_VERSION` or `TRANSITLOOM_HOST` before the command, for example `curl -fsSL https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=harita.example.com bash`. Without `TRANSITLOOM_VERSION` it installs the newest release. Running the command again on an installed server keeps `.env`; see "Updates" below.
+To install a release, or to run without questions, set `TRANSITLOOM_VERSION` or `TRANSITLOOM_HOST` before the command, for example `curl -fsSL https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/install.sh | sudo TRANSITLOOM_VERSION=0.1.0 TRANSITLOOM_HOST=harita.example.com bash`. Without `TRANSITLOOM_VERSION` it installs the newest release. Running the command again on an installed server keeps `.env`; see "Updates" below.
 
 Until a release is published, this install cannot work. The maintainer publishes one by pushing an annotated tag with its release notes, for example `git tag -a v0.1.0 -m "Notes" && git push origin v0.1.0`. The tag runs `.github/workflows/release.yml`, which builds the image, signs it, publishes it to GitHub Container Registry and creates the GitHub release. The package must be public there.
 
@@ -145,9 +145,9 @@ To restore on a new server, install Docker first, then fetch the files and run t
 ```bash
 apt-get install -y docker.io docker-compose-v2
 mkdir -p /opt/transitloom && cd /opt/transitloom
-curl -fsSLO https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/backup.sh
-curl -fsSLO https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/restore.sh
+curl -fsSLO https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/backup.sh
+curl -fsSLO https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/restore.sh
 chmod 700 backup.sh restore.sh
 # Copy the backup file here first, for example with scp.
 ./restore.sh transitloom-20261104-033000.tl.enc

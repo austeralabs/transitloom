@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 const password = "dogru-uzun-sifre"

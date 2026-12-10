@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mertguney/transitloom/internal/publishing"
+	"github.com/transitloom/transitloom/internal/publishing"
 )
 
 func init() {

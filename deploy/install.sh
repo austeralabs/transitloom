@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Installs Transitloom on an Ubuntu server. Running it again updates it.
-# Usage: curl -fsSL https://raw.githubusercontent.com/mertguney/transitloom/main/deploy/install.sh | sudo bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/transitloom/transitloom/main/deploy/install.sh | sudo bash
 set -euo pipefail
 export LC_ALL=C
 
 # This script, compose.yaml and the maintenance scripts come from the repository's deploy folder.
-BASE_URL="https://raw.githubusercontent.com/mertguney/transitloom/main/deploy"
+BASE_URL="https://raw.githubusercontent.com/transitloom/transitloom/main/deploy"
 
 die() {
   printf 'ERROR: %s\n' "$1" >&2

@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mertguney/transitloom/internal/accounts"
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/config"
-	"github.com/mertguney/transitloom/internal/platform/dbtest"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
-	"github.com/mertguney/transitloom/internal/platform/ids"
-	"github.com/mertguney/transitloom/internal/publishing"
+	"github.com/transitloom/transitloom/internal/accounts"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/platform/dbtest"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/publishing"
 )
 
 // fakeEditing holds the city's unpublished feeds; a publish sends them all out.

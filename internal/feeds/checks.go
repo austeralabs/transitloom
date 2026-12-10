@@ -17,8 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/mertguney/transitloom/internal/platform/ids"
-	"github.com/mertguney/transitloom/internal/platform/process"
+	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/platform/process"
 )
 
 // Status is whether a check's file may be published.

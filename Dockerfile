@@ -18,7 +18,7 @@ COPY ee/ ee/
 COPY --from=web /app/dist/ internal/site/dist/
 # The release workflow passes the version; the panel compares it with the published releases.
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/mertguney/transitloom/internal/updates.Version=${VERSION}" -o /transitloom ./cmd/transitloom
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/transitloom/transitloom/internal/updates.Version=${VERSION}" -o /transitloom ./cmd/transitloom
 
 # The routing engine (a static program) and the validator are taken from their official images, for each platform.
 FROM ghcr.io/motis-project/motis:2.11.4 AS motis

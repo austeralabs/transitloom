@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/cities"
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/ids"
-	"github.com/mertguney/transitloom/internal/realtime"
-	"github.com/mertguney/transitloom/internal/routing"
+	"github.com/transitloom/transitloom/internal/cities"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/realtime"
+	"github.com/transitloom/transitloom/internal/routing"
 )
 
 func TestStopIsFoundByCodeOrSignNumberAndPanelIDIsNoCode(t *testing.T) {

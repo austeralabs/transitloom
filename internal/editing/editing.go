@@ -17,11 +17,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/config"
-	"github.com/mertguney/transitloom/internal/platform/db"
-	"github.com/mertguney/transitloom/internal/platform/gtfs"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/config"
+	"github.com/transitloom/transitloom/internal/platform/db"
+	"github.com/transitloom/transitloom/internal/platform/gtfs"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 //go:embed migrations/*.sql

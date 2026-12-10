@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/platform/auth"
-	"github.com/mertguney/transitloom/internal/platform/httpx"
+	"github.com/transitloom/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/platform/httpx"
 )
 
 // Routes adds GET /admin/v1/health, which the panel's system status card reads.

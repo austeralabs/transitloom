@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/mertguney/transitloom/internal/platform/dbtest"
+	"github.com/transitloom/transitloom/internal/platform/dbtest"
 )
 
 func TestStoreAndKeys(t *testing.T) {

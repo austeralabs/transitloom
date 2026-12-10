@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/mertguney/transitloom/internal/platform/gtfs"
+	"github.com/transitloom/transitloom/internal/platform/gtfs"
 )
 
 // Row is one row of a feed file with its corrections applied. Edited says the panel changed or added it.

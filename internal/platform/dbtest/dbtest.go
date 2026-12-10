@@ -14,8 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/mertguney/transitloom/internal/platform/db"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/platform/db"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 const Env = "TRANSITLOOM_TEST_DATABASE_URL"

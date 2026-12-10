@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/auth"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/auth"
 )
 
 // panelFor serves the module's routes as user, who is already signed in.

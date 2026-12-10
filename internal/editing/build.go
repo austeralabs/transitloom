@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mertguney/transitloom/internal/feeds"
-	"github.com/mertguney/transitloom/internal/platform/gtfs"
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/feeds"
+	"github.com/transitloom/transitloom/internal/platform/gtfs"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 const defaultAgencyURL = "https://transitloom.com"

@@ -22,7 +22,7 @@ services:
   api:
     # The prebuilt image is pulled on a server; `up --build` in the repo builds it instead. update.sh pins the
     # digest whose signature it checked, so the tag cannot be moved under a running install.
-    image: ${TRANSITLOOM_IMAGE:-ghcr.io/mertguney/transitloom}:${TRANSITLOOM_VERSION:-latest}${TRANSITLOOM_DIGEST:+@}${TRANSITLOOM_DIGEST:-}
+    image: ${TRANSITLOOM_IMAGE:-ghcr.io/transitloom/transitloom}:${TRANSITLOOM_VERSION:-latest}${TRANSITLOOM_DIGEST:+@}${TRANSITLOOM_DIGEST:-}
     build:
       context: ..
       dockerfile: Dockerfile

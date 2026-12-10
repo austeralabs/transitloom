@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/mertguney/transitloom/internal/platform/ids"
+	"github.com/transitloom/transitloom/internal/platform/ids"
 )
 
 // Alert is a live service alert shown in GTFS-Realtime and on matching routes or stops.
