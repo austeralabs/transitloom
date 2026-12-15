@@ -204,6 +204,32 @@ func TestAppendEntitiesKeepsUpstreamAsPrefix(t *testing.T) {
 	}
 }
 
+func TestOnlyKeepsOneKindOfASharedEntityAndRefusesOtherBytes(t *testing.T) {
+	var entity, msg pbuf
+	entity.str(1, "both")
+	entity.bytes(3, []byte{0x20, 0x01})
+	entity.bytes(4, []byte{0x28, 0x01})
+	msg.bytes(1, []byte{0x08, 0x01})
+	msg.bytes(2, entity.b)
+
+	out, ok := Only(msg.b, VehiclePositions)
+	if !ok {
+		t.Fatal("refused a valid message")
+	}
+	kept := decode(t, find(t, decode(t, out), 2).b)
+	if len(kept) != 2 || text(t, kept, 1) != "both" || kept[1].num != 4 {
+		t.Fatalf("entity fields %+v", kept)
+	}
+	if out, ok = Only(msg.b, Alerts); !ok || len(findAll(decode(t, out), 2)) != 0 {
+		t.Fatal("kept an entity without alerts")
+	}
+	for _, bad := range [][]byte{nil, []byte("<html>not found</html>"), msg.b[:len(msg.b)-1]} {
+		if _, ok := Only(bad, Alerts); ok {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
 func equal(a, b []uint64) bool {
 	if len(a) != len(b) {
 		return false

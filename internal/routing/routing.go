@@ -90,9 +90,29 @@ func New(stopCodes StopCodes, alerts Alerts) *Module {
 
 // Routes registers the endpoints behind requireKey, which puts the city on the request.
 func (m *Module) Routes(mux *http.ServeMux, requireKey httpx.Middleware) {
-	mux.Handle("GET /v1/plan", requireKey(http.HandlerFunc(m.plan)))
-	mux.Handle("GET /v1/info", requireKey(http.HandlerFunc(m.info)))
-	mux.Handle("GET /v1/places", requireKey(http.HandlerFunc(m.places)))
+	cors := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "X-Api-Key, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	for _, r := range []struct {
+		path string
+		fn   http.HandlerFunc
+	}{
+		{"/v1/plan", m.plan},
+		{"/v1/info", m.info},
+		{"/v1/places", m.places},
+	} {
+		mux.Handle("GET "+r.path, cors(requireKey(r.fn)))
+		mux.Handle("OPTIONS "+r.path, cors(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
+	}
 }
 
 func (m *Module) info(w http.ResponseWriter, r *http.Request) {

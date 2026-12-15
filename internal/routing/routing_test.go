@@ -677,6 +677,23 @@ func TestLostGetIsRetriedOnce(t *testing.T) {
 	}
 }
 
+func TestRoutingCORSAndPreflight(t *testing.T) {
+	mux := http.NewServeMux()
+	New(nil, nil).Routes(mux, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusUnauthorized)
+		})
+	})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodOptions, "/v1/plan", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("OPTIONS status %d, want 204", rec.Code)
+	}
+	if rec.Header().Get("Access-Control-Allow-Origin") != "*" || !strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), "X-Api-Key") {
+		t.Fatalf("unexpected CORS headers: %v", rec.Header())
+	}
+}
+
 const engineResponse = `{
   "requestParameters": {},
   "debugOutput": {},

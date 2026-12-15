@@ -102,6 +102,12 @@ func (p *panel) writeFeed(w http.ResponseWriter, r *http.Request, feed *feeds.Fe
 	httpx.OK(w, adminFeedOf(feed, latest, unpublished[feed.ID], false, false))
 }
 
+// detached is the request without its cancellation. A proxy gives up on a large feed before its check ends, and the
+// work must then still finish whole: the check, its audit entry, or the removal of a feed that could not be read.
+func detached(r *http.Request) *http.Request {
+	return r.WithContext(context.WithoutCancel(r.Context()))
+}
+
 // finishNewFeed answers for a feed just added from check. A file that could not be read leaves no feed behind.
 func (p *panel) finishNewFeed(w http.ResponseWriter, r *http.Request, user *auth.User, feed *feeds.Feed, check *feeds.Check) {
 	if check.StoredPath == "" {
@@ -145,6 +151,7 @@ func (p *panel) addFeedFromAddress(w http.ResponseWriter, r *http.Request) {
 		httpx.BadRequest(w, addressMessage)
 		return
 	}
+	r = detached(r)
 	feed, err := p.Feeds.Create(r.Context(), user.CityID, name)
 	if err != nil {
 		httpx.Internal(w, r, err)
@@ -152,7 +159,7 @@ func (p *panel) addFeedFromAddress(w http.ResponseWriter, r *http.Request) {
 	}
 	check, err := p.Feeds.Check(r.Context(), feed.ID, address)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		httpx.Internal(w, r, errors.Join(err, p.Feeds.Delete(r.Context(), feed.ID)))
 		return
 	}
 	p.finishNewFeed(w, r, user, feed, check)
@@ -165,6 +172,7 @@ func (p *panel) addFeedFromFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	r = detached(r)
 	feed, err := p.Feeds.Create(r.Context(), user.CityID, name)
 	if err != nil {
 		httpx.Internal(w, r, err)
@@ -172,7 +180,7 @@ func (p *panel) addFeedFromFile(w http.ResponseWriter, r *http.Request) {
 	}
 	check, err := p.Feeds.CheckUpload(r.Context(), feed.ID, name, r.Body)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		httpx.Internal(w, r, errors.Join(err, p.Feeds.Delete(r.Context(), feed.ID)))
 		return
 	}
 	p.finishNewFeed(w, r, user, feed, check)
@@ -203,6 +211,7 @@ func (p *panel) addBlankFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.Remove(path)
+	r = detached(r)
 	feed, err := p.Feeds.Create(r.Context(), user.CityID, name)
 	if err != nil {
 		httpx.Internal(w, r, err)
@@ -210,7 +219,7 @@ func (p *panel) addBlankFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	check, err := p.Feeds.CheckRecorded(r.Context(), feed.ID, path, feeds.SourceBlank)
 	if err != nil {
-		httpx.Internal(w, r, err)
+		httpx.Internal(w, r, errors.Join(err, p.Feeds.Delete(r.Context(), feed.ID)))
 		return
 	}
 	p.finishNewFeed(w, r, user, feed, check)
@@ -306,6 +315,7 @@ func (p *panel) buildAndCheck(ctx context.Context, feedID string) (*feeds.Check,
 }
 
 func (p *panel) check(w http.ResponseWriter, r *http.Request, user *auth.User, feed *feeds.Feed) {
+	r = detached(r)
 	check, err := p.buildAndCheck(r.Context(), feed.ID)
 	if err != nil {
 		httpx.Internal(w, r, err)

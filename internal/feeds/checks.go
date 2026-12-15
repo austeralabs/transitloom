@@ -291,20 +291,32 @@ func digest(path string) (int64, string, error) {
 }
 
 // zipProblem returns RejectNotAZip for a file that is not a readable zip, and RejectTooLarge when its contents
-// declare more than maxUncompressed bytes.
+// declare or decompress to more than maxUncompressed bytes.
 func (m *Module) zipProblem(path string) string {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
 		return RejectNotAZip
 	}
 	defer zr.Close()
-	// shortcut: trusts the sizes declared in the zip; stream-check entries before accepting uploads from untrusted parties.
-	var total uint64
+	var total int64
 	for _, f := range zr.File {
-		total += f.UncompressedSize64
-	}
-	if total > uint64(m.maxUncompressed) {
-		return RejectTooLarge
+		if f.UncompressedSize64 > uint64(m.maxUncompressed) {
+			return RejectTooLarge
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return RejectNotAZip
+		}
+		remaining := m.maxUncompressed - total
+		n, err := io.Copy(io.Discard, io.LimitReader(rc, remaining+1))
+		rc.Close()
+		if err != nil {
+			return RejectNotAZip
+		}
+		total += n
+		if total > m.maxUncompressed {
+			return RejectTooLarge
+		}
 	}
 	return ""
 }
@@ -573,6 +585,78 @@ func (m *Module) Sources(ctx context.Context, cityID string) ([]FeedSource, erro
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+// PruneStoredFiles removes old stored feed zips on disk that are no longer needed by any feed's latest check,
+// latest publishable check, latest upstream file, or any SHA-256 in keepSHAs (active and recent rollback releases).
+// Files modified within the last hour are left untouched so an in-flight check is never disturbed.
+func (m *Module) PruneStoredFiles(ctx context.Context, keepSHAs map[string]bool) (int, error) {
+	protected := map[string]bool{}
+	rows, err := m.pool.Query(ctx, `
+		SELECT stored_path FROM (
+			SELECT DISTINCT ON (feed_id) stored_path FROM feeds.checks WHERE stored_path IS NOT NULL ORDER BY feed_id, checked_at DESC
+		) latest
+		UNION
+		SELECT stored_path FROM (
+			SELECT DISTINCT ON (feed_id) stored_path FROM feeds.checks WHERE stored_path IS NOT NULL AND `+publishableFilter+` ORDER BY feed_id, checked_at DESC
+		) accepted
+		UNION
+		SELECT stored_path FROM (
+			SELECT DISTINCT ON (feed_id) stored_path FROM feeds.checks WHERE stored_path IS NOT NULL AND source <> 'panel' ORDER BY feed_id, checked_at DESC
+		) upstream`)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return 0, err
+		}
+		protected[p] = true
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	return pruneDir(m.dir, protected, keepSHAs, time.Now().Add(-time.Hour))
+}
+
+func pruneDir(root string, protected, keepSHAs map[string]bool, cutoff time.Time) (int, error) {
+	var removed int
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if d.IsDir() {
+			if p != root && d.Name() == "tmp" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if filepath.Ext(d.Name()) != ".zip" {
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return nil
+		}
+		sha := d.Name()[:len(d.Name())-len(".zip")]
+		if protected[rel] || keepSHAs[sha] {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || info.ModTime().After(cutoff) {
+			return nil
+		}
+		if err := os.Remove(p); err == nil {
+			removed++
+		}
+		return nil
+	})
+	return removed, err
 }
 
 // today is the current date at midnight UTC: the only part of a date that matters to feeds.

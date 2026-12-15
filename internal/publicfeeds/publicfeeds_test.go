@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -299,8 +300,12 @@ func TestLiveDataIsPassedOnAndAskedOncePerCachePeriod(t *testing.T) {
 func TestLiveDataWithoutSourceIsSynthesizedFromLocalAlerts(t *testing.T) {
 	f := newFixture(t)
 	path := "/feeds/" + f.bus.ID + "/gtfs-rt"
-	if rec := f.do(http.MethodGet, path, "harita.test", nil, ""); rec.Code != http.StatusNotFound {
-		t.Fatalf("nothing local: status %d", rec.Code)
+	empty := f.do(http.MethodGet, path, "harita.test", nil, "")
+	if empty.Code != http.StatusOK || empty.Header().Get("Content-Type") != "application/x-protobuf" {
+		t.Fatalf("nothing local: status %d type %q", empty.Code, empty.Header().Get("Content-Type"))
+	}
+	if empty.Body.Len() == 0 || empty.Body.Bytes()[0] != 0x0A || !strings.Contains(empty.Body.String(), "2.0") {
+		t.Fatalf("nothing local: not a valid empty FeedMessage: %x", empty.Body.Bytes())
 	}
 
 	f.feeds.alerts[f.bus.ID] = []feeds.Alert{{
@@ -410,8 +415,66 @@ func TestVehiclePushIsAuthenticatedMatchedAndServedInGtfsRt(t *testing.T) {
 	}
 
 	f.clock = f.clock.Add(6 * time.Minute)
-	if rec := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt", "harita.test", nil, ""); rec.Code != http.StatusNotFound {
-		t.Errorf("stale position still served: status %d", rec.Code)
+	stale := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt", "harita.test", nil, "")
+	if stale.Code != http.StatusOK || strings.Contains(stale.Body.String(), "tl-vp-35-104") {
+		t.Errorf("stale position still served: status %d", stale.Code)
+	}
+}
+
+func TestSplitRealtimeEndpointsPassOnTheSourcesLiveData(t *testing.T) {
+	f := newFixture(t)
+	at := time.Unix(1_800_000_000, 0)
+	source := realtime.WriteFeedMessage(at, []realtime.Alert{{ID: "src", Title: "Strike", CreatedAt: at}},
+		[]realtime.Vehicle{{ID: "src", TripID: "T1", Latitude: 1, Longitude: 2, Timestamp: at, StopUpdates: []realtime.StopTimeUpdate{{StopID: "S1", StopSequence: 1}}}})
+	src := newUpstream(t, http.StatusOK, source)
+	f.mod.client = plainClient(src.srv)
+	f.bus.RealtimeURL = ptr(sourceAddress)
+	f.feeds.alerts[f.bus.ID] = []feeds.Alert{{ID: "own", Title: "Detour", Effect: "detour", CreatedAt: now}}
+
+	all := []string{"tl-alert-src", "tl-alert-own", "tl-vp-src", "tl-tu-src"}
+	for path, want := range map[string][]string{
+		"alerts": {"tl-alert-src", "tl-alert-own"}, "vehicle-positions": {"tl-vp-src"}, "trip-updates": {"tl-tu-src"},
+	} {
+		rec := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/"+path, "harita.test", nil, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", path, rec.Code)
+		}
+		for _, id := range all {
+			if got := strings.Contains(rec.Body.String(), id); got != slices.Contains(want, id) {
+				t.Errorf("%s: has %s = %v", path, id, got)
+			}
+		}
+	}
+}
+
+func TestSplitRealtimeEndpointsAndCORS(t *testing.T) {
+	f := newFixture(t)
+	f.feeds.keys[f.bus.ID] = "bus-key"
+	f.feeds.alerts[f.bus.ID] = []feeds.Alert{{ID: ids.New(), Title: "Detour", Effect: "detour", RouteID: "R1", CreatedAt: now}}
+	push := f.do(http.MethodPost, "/v1/realtime/"+f.bus.ID+"/vehicles", "", map[string]string{VehicleKeyHeader: "bus-key"},
+		`{"vehicles":[{"id":"35-104","latitude":38.4189,"longitude":27.1287,"line":"M1"}]}`)
+	if push.Code != http.StatusOK {
+		t.Fatalf("push status %d", push.Code)
+	}
+
+	alerts := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/alerts", "harita.test", nil, "")
+	if alerts.Code != http.StatusOK || !strings.Contains(alerts.Body.String(), "Detour") || strings.Contains(alerts.Body.String(), "tl-vp-35-104") {
+		t.Errorf("alerts endpoint unexpected: %d %q", alerts.Code, alerts.Body.String())
+	}
+	vp := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/vehicle-positions", "harita.test", nil, "")
+	if vp.Code != http.StatusOK || !strings.Contains(vp.Body.String(), "tl-vp-35-104") || strings.Contains(vp.Body.String(), "tl-tu-35-104") {
+		t.Errorf("vehicle-positions endpoint unexpected: %d", vp.Code)
+	}
+	tu := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/trip-updates", "harita.test", nil, "")
+	if tu.Code != http.StatusOK || !strings.Contains(tu.Body.String(), "tl-tu-35-104") || strings.Contains(tu.Body.String(), "tl-vp-35-104") {
+		t.Errorf("trip-updates endpoint unexpected: %d", tu.Code)
+	}
+	if got := alerts.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Errorf("CORS header %q, want *", got)
+	}
+	opt := f.do(http.MethodOptions, "/feeds/"+f.bus.ID+"/gtfs.zip", "harita.test", nil, "")
+	if opt.Code != http.StatusNoContent || opt.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Errorf("OPTIONS status %d cors %q", opt.Code, opt.Header().Get("Access-Control-Allow-Origin"))
 	}
 }
 

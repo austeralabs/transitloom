@@ -28,15 +28,16 @@ var timeZonePattern = regexp.MustCompile(`^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$`
 
 // buildPlan is what the stored edits say about the built file.
 type buildPlan struct {
-	removeBroken bool
-	fixStopTimes bool
-	removed      map[string]bool
-	carChoices   map[string]string
-	byFile       map[string]map[string]map[string]string
+	removeBroken    bool
+	fixStopTimes    bool
+	removed         map[string]bool
+	removedCalDates map[string]bool
+	carChoices      map[string]string
+	byFile          map[string]map[string]map[string]string
 }
 
 func planFrom(stored []storedEdit) (buildPlan, error) {
-	p := buildPlan{removed: map[string]bool{}, carChoices: map[string]string{}, byFile: map[string]map[string]map[string]string{}}
+	p := buildPlan{removed: map[string]bool{}, removedCalDates: map[string]bool{}, carChoices: map[string]string{}, byFile: map[string]map[string]map[string]string{}}
 	for _, e := range stored {
 		if e.File == repairsFile {
 			switch {
@@ -46,6 +47,8 @@ func planFrom(stored []storedEdit) (buildPlan, error) {
 				p.fixStopTimes = true
 			case strings.HasPrefix(e.RowID, removedTripPrefix):
 				p.removed[e.RowID[len(removedTripPrefix):]] = true
+			case strings.HasPrefix(e.RowID, removedCalendarDatePrefix):
+				p.removedCalDates[e.RowID[len(removedCalendarDatePrefix):]] = true
 			case strings.HasPrefix(e.RowID, carRoutePrefix):
 				choice, err := decodeChoice(e.Values)
 				if err != nil {
@@ -102,9 +105,9 @@ func (m *Module) writeBuilt(upstream, output string, plan buildPlan) error {
 	defer out.Close()
 	zw := zip.NewWriter(out)
 	err = withZip(upstream, func(zr *zip.Reader) error {
-		var usable map[string]bool
+		var usable, validStops map[string]bool
 		if plan.removeBroken {
-			if usable, err = usableTrips(zr, plan); err != nil {
+			if usable, validStops, err = usableTrips(zr, plan); err != nil {
 				return err
 			}
 		}
@@ -114,7 +117,7 @@ func (m *Module) writeBuilt(upstream, output string, plan buildPlan) error {
 				return err
 			}
 		}
-		return writeEntries(zr, zw, plan, usable, repaired)
+		return writeEntries(zr, zw, plan, usable, validStops, repaired)
 	})
 	if err != nil {
 		zw.Close()
@@ -126,26 +129,108 @@ func (m *Module) writeBuilt(upstream, output string, plan buildPlan) error {
 	return out.Close()
 }
 
-// usableTrips returns the trips that have stop times and stops in the file, and the trips added in the panel.
-func usableTrips(zr *zip.Reader, plan buildPlan) (map[string]bool, error) {
-	trips, err := columnSet(zr, FileTrips, "trip_id")
+// usableTrips returns the trips that have at least two valid stop times and valid route/service references,
+// plus trips added in the panel, alongside the set of valid stop IDs.
+func usableTrips(zr *zip.Reader, plan buildPlan) (usable map[string]bool, validStops map[string]bool, err error) {
+	validStops, err = columnSet(zr, FileStops, "stop_id")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	withStopTimes, err := columnSet(zr, FileStopTimes, "trip_id")
+	for id := range plan.byFile[FileStops] {
+		validStops[id] = true
+	}
+
+	validRoutes, err := columnSet(zr, FileRoutes, "route_id")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	usable := map[string]bool{}
-	for id := range trips {
-		if withStopTimes[id] {
-			usable[id] = true
+	for id := range plan.byFile[FileRoutes] {
+		validRoutes[id] = true
+	}
+
+	validServices, err := columnSet(zr, FileCalendar, "service_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	calDates, err := columnSet(zr, "calendar_dates.txt", "service_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	for id := range calDates {
+		validServices[id] = true
+	}
+	for id := range plan.byFile[FileCalendar] {
+		validServices[id] = true
+	}
+	for _, row := range plan.byFile[FileCalendarDates] {
+		if sid := row["service_id"]; sid != "" {
+			validServices[sid] = true
 		}
+	}
+
+	stopCounts := map[string]int{}
+	var trip, stop, location, group int
+	err = scanRecords(zr, FileStopTimes, func(header []string) error {
+		if _, err := columnIndexes(FileStopTimes, header, "trip_id"); err != nil {
+			return err
+		}
+		trip, stop = slices.Index(header, "trip_id"), slices.Index(header, "stop_id")
+		location, group = slices.Index(header, "location_id"), slices.Index(header, "location_group_id")
+		return nil
+	}, func(rec []string) error {
+		at := func(i int) string {
+			if i < 0 || i >= len(rec) {
+				return ""
+			}
+			return rec[i]
+		}
+		if len(validStops) == 0 || knownStop(validStops, at(stop), at(location), at(group)) {
+			stopCounts[at(trip)]++
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	usable = map[string]bool{}
+	var trCols []int
+	err = scanRecords(zr, FileTrips, func(header []string) error {
+		var err error
+		trCols, err = columnIndexes(FileTrips, header, "trip_id", "route_id", "service_id")
+		return err
+	}, func(rec []string) error {
+		if len(rec) <= slices.Max(trCols) {
+			return nil
+		}
+		tripID, routeID, serviceID := rec[trCols[0]], rec[trCols[1]], rec[trCols[2]]
+		if stopCounts[tripID] < 2 {
+			return nil
+		}
+		if len(validRoutes) > 0 && !validRoutes[routeID] {
+			return nil
+		}
+		if len(validServices) > 0 && !validServices[serviceID] {
+			return nil
+		}
+		usable[tripID] = true
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	for id := range plan.byFile[FileTrips] {
 		usable[id] = true
 	}
-	return usable, nil
+	if len(validStops) == 0 {
+		validStops = nil
+	}
+	return usable, validStops, nil
+}
+
+// knownStop reports whether a stop time is at a stop of the feed, or at a GTFS-Flex area, which has no stop_id.
+func knownStop(validStops map[string]bool, stopID, locationID, groupID string) bool {
+	return validStops[stopID] || (stopID == "" && (locationID != "" || groupID != ""))
 }
 
 // columnSet returns the distinct values of one column of a file.
@@ -167,19 +252,31 @@ func columnSet(zr *zip.Reader, file, column string) (map[string]bool, error) {
 }
 
 // writeEntries copies or rewrites each file of the feed, then writes the files the feed lacks.
-func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable map[string]bool, repaired map[string]RepairedTime) error {
+func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable, validStops map[string]bool, repaired map[string]RepairedTime) error {
 	for _, entry := range zr.File {
-		name := entry.Name
+		if gtfs.IgnoredEntry(entry) {
+			continue
+		}
+		name := gtfs.EntryName(entry.Name)
+		// Of two files with one name, only the one the panel reads goes into the built feed.
+		if gtfs.Find(zr, name) != entry {
+			continue
+		}
 		edits := plan.byFile[name]
 		filtered := (usable != nil || len(plan.removed) > 0) && (name == FileTrips || name == FileStopTimes)
+		calDatesFiltered := name == FileCalendarDates && len(plan.removedCalDates) > 0
 		carsHere := name == FileTrips && len(plan.carChoices) > 0
 		timeFixesHere := name == FileStopTimes && len(repaired) > 0
+		stopFilter := validStops
+		if name != FileStopTimes {
+			stopFilter = nil
+		}
 
 		w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: zipEntryTime})
 		if err != nil {
 			return err
 		}
-		if edits == nil && !filtered && !carsHere && !timeFixesHere {
+		if edits == nil && !filtered && !calDatesFiltered && !carsHere && !timeFixesHere && stopFilter == nil {
 			src, err := entry.Open()
 			if err != nil {
 				return err
@@ -191,7 +288,7 @@ func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable map[str
 			}
 			continue
 		}
-		if err := rewriteEntry(entry, w, edits, rewriteRules{plan: plan, usable: usable, repaired: repaired, filtered: filtered, carsHere: carsHere, timeFixesHere: timeFixesHere}); err != nil {
+		if err := rewriteEntry(entry, w, edits, rewriteRules{plan: plan, usable: usable, validStops: stopFilter, repaired: repaired, filtered: filtered, calDatesFiltered: calDatesFiltered, carsHere: carsHere, timeFixesHere: timeFixesHere}); err != nil {
 			return err
 		}
 	}
@@ -214,12 +311,14 @@ func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable map[str
 
 // rewriteRules are what a rewritten file takes from the plan.
 type rewriteRules struct {
-	plan          buildPlan
-	usable        map[string]bool
-	repaired      map[string]RepairedTime
-	filtered      bool
-	carsHere      bool
-	timeFixesHere bool
+	plan             buildPlan
+	usable           map[string]bool
+	validStops       map[string]bool
+	repaired         map[string]RepairedTime
+	filtered         bool
+	calDatesFiltered bool
+	carsHere         bool
+	timeFixesHere    bool
 }
 
 // rewriteEntry writes a file row by row: each row gets its correction, trips that are left out are dropped, and the
@@ -254,15 +353,22 @@ func rewriteEntry(entry *zip.File, w io.Writer, edits map[string]map[string]stri
 	}
 
 	seen := map[string]bool{}
+	entryName := gtfs.EntryName(entry.Name)
 	return gtfs.Rewrite(entry, w, extra, func(row map[string]string) bool {
 		key := ""
-		if edits != nil || rules.timeFixesHere {
-			key = rowKey(entry.Name, row)
+		if edits != nil || rules.timeFixesHere || rules.calDatesFiltered {
+			key = rowKey(entryName, row)
 		}
 		if edits != nil {
 			seen[key] = true
 		}
+		if rules.calDatesFiltered && plan.removedCalDates[key] {
+			return false
+		}
 		if rules.filtered && leftOut(row["trip_id"]) {
+			return false
+		}
+		if rules.validStops != nil && !knownStop(rules.validStops, row["stop_id"], row["location_id"], row["location_group_id"]) {
 			return false
 		}
 		for column, value := range edits[key] {

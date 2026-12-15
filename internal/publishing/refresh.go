@@ -67,6 +67,7 @@ func (m *Module) RefreshAll(ctx context.Context, today time.Time) ([]RefreshResu
 			out = append(out, res)
 			m.alertRefresh(ctx, r, res, today)
 		}
+		m.pruneOldFeedFiles(ctx)
 		return out, nil
 	})
 	if err != nil {
@@ -312,6 +313,43 @@ func (m *Module) refreshMessages(ctx context.Context, r *Release, res RefreshRes
 		}
 	}
 	return messages, nil
+}
+
+type feedPruner interface {
+	PruneStoredFiles(ctx context.Context, keepSHAs map[string]bool) (int, error)
+}
+
+// pruneOldFeedFiles removes unreferenced stored feed zips, always keeping the active release's and those of the last 5
+// superseded versions per city. Releases with the same data count once: a rollback skips them to reach other data.
+func (m *Module) pruneOldFeedFiles(ctx context.Context) {
+	pruner, ok := m.feeds.(feedPruner)
+	if !ok {
+		return
+	}
+	rels, err := m.releases(ctx, `
+		SELECT `+releaseColumns+` FROM publishing.releases WHERE status = 'active'
+		UNION ALL
+		SELECT `+releaseColumns+` FROM (
+			SELECT `+releaseColumns+`, row_number() OVER (PARTITION BY city_id ORDER BY created_at DESC) AS rn FROM (
+				SELECT DISTINCT ON (city_id, feeds) `+releaseColumns+`
+				FROM publishing.releases WHERE status = 'superseded' ORDER BY city_id, feeds, created_at DESC
+			) versions
+		) recent WHERE rn <= 5`)
+	if err != nil {
+		slog.Warn("could not list releases for feed pruning", "error", err)
+		return
+	}
+	keep := map[string]bool{}
+	for _, r := range rels {
+		for _, f := range r.Feeds {
+			keep[f.Sha256] = true
+		}
+	}
+	if n, err := pruner.PruneStoredFiles(ctx, keep); err != nil {
+		slog.Warn("could not prune old feed files", "error", err)
+	} else if n > 0 {
+		slog.Info("pruned old feed files", "removed", n)
+	}
 }
 
 func sameDay(a, b time.Time) bool { return a.Format(dateLayout) == b.Format(dateLayout) }

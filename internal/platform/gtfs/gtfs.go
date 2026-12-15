@@ -16,14 +16,48 @@ import (
 // ApproximateColumn is our own column in routes.txt: "1" for a line whose times are only approximate. GTFS allows extra columns.
 const ApproximateColumn = "tl_approximate"
 
-// Find returns the zip entry with the name, or nil.
+// Find returns the zip entry with the name, or nil. It prefers an exact root match and falls back to a nested
+// folder entry (such as "gtfs/stops.txt"), ignoring directories and macOS resource forks.
 func Find(zr *zip.Reader, name string) *zip.File {
 	for _, f := range zr.File {
 		if f.Name == name {
 			return f
 		}
 	}
+	for _, f := range zr.File {
+		if IgnoredEntry(f) {
+			continue
+		}
+		if EntryName(f.Name) == name {
+			return f
+		}
+	}
 	return nil
+}
+
+// IgnoredEntry reports whether a zip entry is a directory or macOS metadata that is not part of a GTFS feed.
+func IgnoredEntry(f *zip.File) bool {
+	if f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/") {
+		return true
+	}
+	clean := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "./")
+	if strings.HasPrefix(clean, "__MACOSX/") {
+		return true
+	}
+	base := clean
+	if i := strings.LastIndexByte(clean, '/'); i >= 0 {
+		base = clean[i+1:]
+	}
+	return strings.HasPrefix(base, "._")
+}
+
+// EntryName returns the GTFS file name at the root of an archive, flattening nested folders such as "gtfs/stops.txt".
+func EntryName(raw string) string {
+	clean := strings.TrimPrefix(strings.ReplaceAll(raw, "\\", "/"), "./")
+	if i := strings.LastIndexByte(clean, '/'); i >= 0 {
+		return clean[i+1:]
+	}
+	return clean
 }
 
 // Records calls fn with each record of the file, the header first. Blank lines are skipped, values are

@@ -88,8 +88,28 @@ func New(cities Cities, feeds Feeds, releases Releases, vehicles *realtime.Store
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /feeds/{feedID}/gtfs.zip", m.gtfsZip)
-	mux.HandleFunc("GET /feeds/{feedID}/gtfs-rt", m.gtfsRealtime)
+	public := func(pattern string, h http.HandlerFunc) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Range, If-None-Match, If-Modified-Since")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			h(w, r)
+		})
+	}
+	public("GET /feeds/{feedID}/gtfs.zip", m.gtfsZip)
+	public("OPTIONS /feeds/{feedID}/gtfs.zip", func(http.ResponseWriter, *http.Request) {})
+	public("GET /feeds/{feedID}/gtfs-rt", m.gtfsRealtime)
+	public("OPTIONS /feeds/{feedID}/gtfs-rt", func(http.ResponseWriter, *http.Request) {})
+	public("GET /feeds/{feedID}/gtfs-rt/alerts", m.gtfsRealtimeOnly(realtime.Alerts))
+	public("OPTIONS /feeds/{feedID}/gtfs-rt/alerts", func(http.ResponseWriter, *http.Request) {})
+	public("GET /feeds/{feedID}/gtfs-rt/vehicle-positions", m.gtfsRealtimeOnly(realtime.VehiclePositions))
+	public("OPTIONS /feeds/{feedID}/gtfs-rt/vehicle-positions", func(http.ResponseWriter, *http.Request) {})
+	public("GET /feeds/{feedID}/gtfs-rt/trip-updates", m.gtfsRealtimeOnly(realtime.TripUpdates))
+	public("OPTIONS /feeds/{feedID}/gtfs-rt/trip-updates", func(http.ResponseWriter, *http.Request) {})
 	mux.HandleFunc("POST /v1/realtime/{feedID}/vehicles", m.pushVehicles)
 }
 
@@ -128,44 +148,64 @@ func (m *Module) gtfsZip(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) gtfsRealtime(w http.ResponseWriter, r *http.Request) {
+	if message, ok := m.realtimeMessage(w, r); ok {
+		writeRealtime(w, message)
+	}
+}
+
+// realtimeMessage returns the feed's live data of every kind. When there is none to give it answers the request
+// and returns false.
+func (m *Module) realtimeMessage(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	id := r.PathValue("feedID")
 	if !ids.Valid(id) {
 		httpx.NotFound(w)
-		return
+		return nil, false
 	}
 	feed, active, err := m.published(r, id)
 	if err != nil {
 		httpx.Internal(w, r, err)
-		return
+		return nil, false
 	}
 	if active == nil {
 		httpx.NotFound(w)
-		return
+		return nil, false
 	}
 
 	now := time.Now()
 	alerts, err := m.feeds.ActiveAlerts(r.Context(), feed.ID, now)
 	if err != nil {
 		httpx.Internal(w, r, err)
-		return
+		return nil, false
 	}
 	local := realtimeAlerts(alerts)
 	vehicles := m.vehicles.Active(feed.ID)
 
 	if feed.RealtimeURL == nil {
-		if len(local) == 0 && len(vehicles) == 0 {
-			httpx.NotFound(w)
-			return
-		}
-		writeRealtime(w, realtime.WriteFeedMessage(now, local, vehicles))
-		return
+		// Always return a valid GTFS-RT FeedMessage (even with zero entities), so consumers never treat quiet periods as 404 errors.
+		return realtime.WriteFeedMessage(now, local, vehicles), true
 	}
 	upstream := m.liveMessage(*feed.RealtimeURL, feed.ID)
 	if upstream == nil {
 		httpx.Error(w, http.StatusBadGateway, "Live data source is unavailable.")
-		return
+		return nil, false
 	}
-	writeRealtime(w, realtime.AppendEntities(upstream, local, vehicles))
+	return realtime.AppendEntities(upstream, local, vehicles), true
+}
+
+// gtfsRealtimeOnly answers with one kind of the feed's live data, its source's and our own, for apps that read each
+// kind from its own address.
+func (m *Module) gtfsRealtimeOnly(kind realtime.Kind) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		message, ok := m.realtimeMessage(w, r)
+		if !ok {
+			return
+		}
+		if message, ok = realtime.Only(message, kind); !ok {
+			httpx.Error(w, http.StatusBadGateway, "Live data source is unavailable.")
+			return
+		}
+		writeRealtime(w, message)
+	}
 }
 
 type vehicleInput struct {

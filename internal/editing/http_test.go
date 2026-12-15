@@ -59,7 +59,10 @@ func (f *fakeFeeds) Create(_ context.Context, cityID, name string) (*feeds.Feed,
 	return feed, nil
 }
 
-func (f *fakeFeeds) Delete(_ context.Context, id string) error {
+func (f *fakeFeeds) Delete(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.feeds = slices.DeleteFunc(f.feeds, func(feed *feeds.Feed) bool { return feed.ID == id })
 	return nil
 }
@@ -398,6 +401,53 @@ func TestOversizedUploadIsTooLarge(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/admin/v1/feeds/upload?name=Big", strings.NewReader("too large")))
 	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), "exceeds the allowed size") {
 		t.Fatalf("oversized upload: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// leavingReader is an upload whose sender goes away once it is read.
+type leavingReader struct {
+	io.Reader
+	leave func()
+}
+
+func (r leavingReader) Read(p []byte) (int, error) {
+	r.leave()
+	return r.Reader.Read(p)
+}
+
+func TestAnUnreadableUploadLeavesNoAgencyWhenTheSenderLeaves(t *testing.T) {
+	h := newHarness(t)
+	before := len(h.feeds.feeds)
+	mux := http.NewServeMux()
+	h.m.Routes(mux, signedInAs(h.admin), PanelDeps{Feeds: h.feeds, Audit: h.audit, Publishing: h.pub, Vehicles: fakeVehicles{}})
+	ctx, leave := context.WithCancel(context.Background())
+	body := leavingReader{strings.NewReader("too large"), leave}
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodPost, "/admin/v1/feeds/upload?name=Gone", body))
+	if ctx.Err() == nil {
+		t.Fatal("the upload was not read")
+	}
+	if len(h.feeds.feeds) != before {
+		t.Fatalf("%d agencies, want %d", len(h.feeds.feeds), before)
+	}
+}
+
+func TestCalendarDatesListServicesThatOnlyHaveDates(t *testing.T) {
+	h := newHarness(t)
+	h.feeds.upstream[h.feedA] = gtfsZip(t, map[string]string{
+		"calendar.txt":       "service_id,monday,start_date,end_date\nWK,1,20260101,20261231\n",
+		"calendar_dates.txt": "service_id,date,exception_type\nHOLIDAY,20260101,1\n",
+	})
+	path := "/admin/v1/feeds/" + h.feedA + "/calendar-dates"
+	decode(t, h.serve(h.admin, http.MethodDelete, path+"/HOLIDAY/20260101", nil), http.StatusNoContent, nil)
+	decode(t, h.serve(h.admin, http.MethodPost, path, map[string]string{"serviceId": "NEW", "date": "20260423", "exceptionType": "1"}), http.StatusNoContent, nil)
+
+	var got adminCalendarDates
+	decode(t, h.serve(h.admin, http.MethodGet, path, nil), http.StatusOK, &got)
+	if !slices.Equal(got.ServiceIDs, []string{"HOLIDAY", "NEW", "WK"}) {
+		t.Errorf("services = %v", got.ServiceIDs)
+	}
+	if len(got.Dates) != 1 || got.Dates[0].ServiceID != "NEW" {
+		t.Errorf("dates = %+v", got.Dates)
 	}
 }
 

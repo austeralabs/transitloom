@@ -2,7 +2,7 @@ import { locale, t, msg, serverText } from '../i18n'
 import { FileUp, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { countFarFrom, dayLabel, daysUntil, fromDateInput, toDateInput } from '../format'
-import { AdminError, UnauthorizedError, type AdminApi, type AdminRealtimeState, type AdminRoute, type AdminService, type AdminStop, type StopImportResult } from './adminApi'
+import { AdminError, UnauthorizedError, type AdminApi, type AdminCalendarDate, type AdminCalendarDates, type AdminRealtimeState, type AdminRoute, type AdminService, type AdminStop, type StopImportResult } from './adminApi'
 import { FileField } from './FileField'
 import { Modal, useConfirm } from './Dialog'
 import { StopMap, StopsPreviewMap } from './StopMap'
@@ -352,14 +352,127 @@ export function ServicesEditor({ api, feedId, onChanged, onUnauthorized }: Edito
   )
 
   if (!services) return <><p role="status" className="muted">{t('Loading…')}</p><Feedback message={message} /></>
-  if (services.length === 0) return <div className="editor-list">{intro}<p className="muted">{t("This data has no weekly periods. When you add a line, you choose its days and dates on the line's page.")}</p><Feedback message={message} /></div>
 
   return (
     <div className="editor-list">
       {intro}
+      {services.length === 0 && (
+        <p className="muted">{t("This data has no weekly periods. When you add a line, you choose its days and dates on the line's page.")}</p>
+      )}
       {services.map((service) => (
         <ServiceRow key={service.id} service={service} api={api} feedId={feedId} onChanged={onChanged} onUnauthorized={onUnauthorized} />
       ))}
+      <CalendarDatesCard api={api} feedId={feedId} services={services} onChanged={onChanged} onUnauthorized={onUnauthorized} />
+    </div>
+  )
+}
+
+function CalendarDatesCard({ api, feedId, services, onChanged, onUnauthorized }: EditorProps & { services: AdminService[] }) {
+  const [calendar, setCalendar] = useState<AdminCalendarDates | null>(null)
+  const [serviceId, setServiceId] = useState(() => services[0]?.id ?? '')
+  const [date, setDate] = useState('')
+  const [exceptionType, setExceptionType] = useState<'1' | '2'>('2')
+  const { message, busy, run } = useRunner(onUnauthorized)
+
+  useEffect(() => {
+    let current = true
+    api.calendarDates(feedId).then(
+      (loaded) => {
+        if (current) setCalendar(loaded)
+      },
+      (error) => {
+        if (current && error instanceof UnauthorizedError) onUnauthorized()
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [api, feedId, onUnauthorized])
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!serviceId.trim() || !date) return
+    void run(async () => {
+      await api.saveCalendarDate(feedId, { serviceId: serviceId.trim(), date: fromDateInput(date), exceptionType })
+      setCalendar(await api.calendarDates(feedId))
+      setDate('')
+      onChanged()
+    }, t(SAVED))
+  }
+
+  function remove(entry: AdminCalendarDate) {
+    void run(async () => {
+      await api.removeCalendarDate(feedId, entry.serviceId, entry.date)
+      setCalendar(await api.calendarDates(feedId))
+      onChanged()
+    }, t(SAVED))
+  }
+
+  const datesOnly = calendar?.serviceIds.filter((id) => !services.some((service) => service.id === id)) ?? []
+
+  const fmt = (raw: string) => {
+    const iso = toDateInput(raw)
+    return iso ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(`${iso}T00:00:00`)) : raw
+  }
+
+  return (
+    <div className="editor-card">
+      <h3>{t('Special days and holidays')}</h3>
+      <p className="muted field-help">{t('Add or cancel a calendar on specific dates, such as public holidays or special event days (calendar_dates.txt).')}</p>
+      {calendar && calendar.dates.length > 0 && (
+        <ul className="live-alerts">
+          {calendar.dates.map((entry) => (
+            <li key={`${entry.serviceId}-${entry.date}`} className="live-alert-item">
+              <div className="live-alert-body">
+                <div className="live-alert-head">
+                  <span className={`badge ${entry.exceptionType === '1' ? 'badge-ok' : 'badge-warning'}`}>
+                    {entry.exceptionType === '1' ? t('Service added') : t('Service cancelled')}
+                  </span>
+                  <span className="muted">{entry.serviceId}</span>
+                  {entry.edited && <span className="badge badge-edit">{t('Corrected')}</span>}
+                </div>
+                <strong>{fmt(entry.date)}</strong>
+              </div>
+              <button type="button" className="secondary danger" disabled={busy} onClick={() => remove(entry)}>{t('Remove')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="live-alert-form" onSubmit={submit}>
+        <div className="form-row">
+          <label className="field field-grow">
+            <span>{t('Calendar ID')}</span>
+            {services.length > 0 ? (
+              <select value={serviceId} required onChange={(event) => setServiceId(event.target.value)}>
+                <option value="">{t('Choose')}</option>
+                {services.map((s) => (
+                  <option key={s.id} value={s.id}>{s.id} · {dayLabel(s.days)}</option>
+                ))}
+                {datesOnly.map((id) => (
+                  <option key={id} value={id}>{id}</option>
+                ))}
+              </select>
+            ) : (
+              <input value={serviceId} maxLength={200} required onChange={(event) => setServiceId(event.target.value)} />
+            )}
+          </label>
+          <label className="field">
+            <span>{t('Date')}</span>
+            <input type="date" value={date} required onChange={(event) => setDate(event.target.value)} />
+          </label>
+          <label className="field">
+            <span>{t('Exception')}</span>
+            <select value={exceptionType} onChange={(event) => setExceptionType(event.target.value as '1' | '2')}>
+              <option value="2">{t('Cancel service on this date')}</option>
+              <option value="1">{t('Add service on this date')}</option>
+            </select>
+          </label>
+        </div>
+        <div>
+          <button type="submit" className="secondary" disabled={busy || !serviceId.trim() || !date}>{busy ? t('Saving…') : t('Add exception')}</button>
+        </div>
+        <Feedback message={message} />
+      </form>
     </div>
   )
 }

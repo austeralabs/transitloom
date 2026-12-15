@@ -27,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/austeralabs/transitloom/internal/cities"
+	"github.com/austeralabs/transitloom/internal/feeds"
 	"github.com/austeralabs/transitloom/internal/platform/config"
 	"github.com/austeralabs/transitloom/internal/platform/httpx"
 	"github.com/austeralabs/transitloom/internal/platform/process"
@@ -119,12 +120,23 @@ func New(cfg config.Config, cities *cities.Store, accounts Accounts) *Module {
 		cfg:        cfg,
 		cities:     cities,
 		accounts:   accounts,
-		HTTP:       &http.Client{Timeout: 2 * time.Hour},
+		HTTP:       &http.Client{Timeout: 2 * time.Hour, Transport: outbound{&http.Transport{DialContext: feeds.PublicOnlyDialer.DialContext}}},
 		IndexURL:   defaultIndexURL,
 		SearchURL:  defaultSearchURL,
 		OsmiumPath: defaultOsmium,
 		progress:   mapStatus{State: stateMissing},
 	}
+}
+
+// outbound connects only to public addresses. Behind a proxy set in the environment the proxy makes the connection,
+// and is itself often on a private address, so those requests take the standard transport.
+type outbound struct{ direct *http.Transport }
+
+func (o outbound) RoundTrip(r *http.Request) (*http.Response, error) {
+	if proxy, err := http.ProxyFromEnvironment(r); proxy != nil || err != nil {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	return o.direct.RoundTrip(r)
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {
@@ -691,7 +703,7 @@ func boundingBox(latitude, longitude float64) string {
 }
 
 // isMapURL accepts an https address whose text is a public host, as the live-data addresses are.
-// shortcut: the name is not resolved, so a name pointing at a private address passes; resolve it before fetching if the wizard ever runs on a shared host.
+// The name is not resolved here: the connection itself is refused when it points at a private address.
 func isMapURL(raw string) bool {
 	if len(raw) < len("https://") || !strings.EqualFold(raw[:len("https://")], "https://") {
 		return false

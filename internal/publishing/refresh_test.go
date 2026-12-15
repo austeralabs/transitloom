@@ -2,6 +2,8 @@ package publishing
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +117,43 @@ func TestRollingBackTwiceGoesFurtherBackNotForwardToTheBadData(t *testing.T) {
 
 	if again.Status != StatusActive || again.Feeds[0].Sha256 != first.Feeds[0].Sha256 {
 		t.Fatalf("second rollback %+v", again)
+	}
+}
+
+func TestRollbackStillWorksAfterManyReleasesWithTheSameData(t *testing.T) {
+	f := setup(t)
+	good := f.publishFromSource()
+	f.refreshWith(" s4,Kötü,38.43,27.13")
+	for range 6 {
+		f.publish()
+	}
+	unused := f.addCheck("bus", feeds.Accepted, nil)
+	f.addCheck("bus", feeds.Accepted, nil)
+	old := time.Now().Add(-2 * time.Hour)
+	var unusedPath string
+	err := filepath.WalkDir(f.cfg.FeedsDir(), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if d.Name() == unused+".zip" {
+			unusedPath = path
+		}
+		return os.Chtimes(path, old, old)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f.m.pruneOldFeedFiles(f.ctx)
+	if _, err := os.Stat(unusedPath); !os.IsNotExist(err) {
+		t.Fatalf("an unused file was kept: %v", err)
+	}
+	rolled, err := f.m.Rollback(f.ctx, f.city, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rolled.Status != StatusActive || rolled.Feeds[0].Sha256 != good.Feeds[0].Sha256 {
+		t.Fatalf("rolled back %+v", rolled)
 	}
 }
 

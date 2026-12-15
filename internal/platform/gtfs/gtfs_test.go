@@ -53,3 +53,24 @@ func TestRowsAndRewrite(t *testing.T) {
 		t.Fatalf("rewrite:\n%s", out.String())
 	}
 }
+
+func TestFindFlattensNestedFolderAndIgnoresMacOSMetadata(t *testing.T) {
+	zr := zipOf(t, map[string]string{
+		"__MACOSX/gtfs/._stops.txt": "garbage",
+		"gtfs/stops.txt":            "stop_id,stop_name\nS1,Konak\n",
+	})
+	f := Find(zr, "stops.txt")
+	if f == nil || f.Name != "gtfs/stops.txt" {
+		t.Fatalf("Find = %v, want gtfs/stops.txt", f)
+	}
+	var names []string
+	if err := Rows(zr, "stops.txt", func(r map[string]string) error {
+		names = append(names, r["stop_name"])
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 1 || names[0] != "Konak" {
+		t.Fatalf("names = %v, want [Konak]", names)
+	}
+}

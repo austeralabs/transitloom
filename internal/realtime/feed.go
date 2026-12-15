@@ -20,6 +20,80 @@ func WriteFeedMessage(now time.Time, alerts []Alert, vehicles []Vehicle) []byte 
 	return msg.b
 }
 
+// Kind is one kind of live data: the number of the FeedEntity field that holds it.
+type Kind int
+
+const (
+	TripUpdates      Kind = 3
+	VehiclePositions Kind = 4
+	Alerts           Kind = 5
+)
+
+// Only returns the FeedMessage with one kind of live data left in it, or false when msg is not a FeedMessage.
+func Only(msg []byte, kind Kind) ([]byte, bool) {
+	out := pbuf{b: make([]byte, 0, len(msg))}
+	ok := eachField(msg, func(field int, raw, value []byte) bool {
+		if field != 2 {
+			out.b = append(out.b, raw...)
+			return true
+		}
+		var entity pbuf
+		found := false
+		ok := eachField(value, func(field int, raw, _ []byte) bool {
+			switch k := Kind(field); {
+			case k == kind:
+				found = true
+			case k == TripUpdates || k == VehiclePositions || k == Alerts:
+				return true
+			}
+			entity.b = append(entity.b, raw...)
+			return true
+		})
+		if found {
+			out.bytes(2, entity.b)
+		}
+		return ok
+	})
+	return out.b, ok && len(msg) > 0
+}
+
+// eachField calls fn with each field of a message: its number, its bytes with the tag, and the content of a
+// length-delimited one. It returns false when the bytes are not a message or fn does.
+func eachField(b []byte, fn func(field int, raw, value []byte) bool) bool {
+	for len(b) > 0 {
+		tag, n := binary.Uvarint(b)
+		if n <= 0 || tag>>3 == 0 {
+			return false
+		}
+		var value []byte
+		size := 0
+		switch tag & 7 {
+		case 0:
+			if _, size = binary.Uvarint(b[n:]); size <= 0 {
+				return false
+			}
+		case 1:
+			size = 8
+		case 2:
+			length, m := binary.Uvarint(b[n:])
+			if m <= 0 || length > uint64(len(b)-n-m) {
+				return false
+			}
+			size = m + int(length)
+			value = b[n+m : n+size]
+		case 5:
+			size = 4
+		default:
+			return false
+		}
+		if n+size > len(b) || !fn(int(tag>>3), b[:n+size], value) {
+			return false
+		}
+		b = b[n+size:]
+	}
+	return true
+}
+
 // AppendEntities adds the alerts and vehicles after an upstream FeedMessage's entities. The upstream bytes stay a prefix.
 func AppendEntities(upstream []byte, alerts []Alert, vehicles []Vehicle) []byte {
 	if len(alerts) == 0 && len(vehicles) == 0 {

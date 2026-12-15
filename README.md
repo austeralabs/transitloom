@@ -305,7 +305,7 @@ An `admin` adds an agency from the panel with **Add agency**, from a GTFS addres
 
 Corrections are stored apart from the original file and applied over it, so everything else in the feed is kept. People only save and publish: publishing checks whatever changed first, and a feed that fails stays as it was published and is reported, without holding up the others. Editors, who cannot publish, can run the check themselves. The first publish needs a map, which only the command line can give (see "Publish to the routing engine"). After that the panel can publish.
 
-Published corrections and automatic repairs made in the panel (removing broken trip records or fixing backward and incomplete stop times) are re-applied automatically when `refresh-all` fetches a newer file from the source; while a feed has unpublished draft edits waiting in the panel, its source refresh waits until an admin publishes or drops them. Dropping a feed's corrections returns it to the source as it is, and earlier corrected builds are never published again.
+Published corrections and automatic repairs made in the panel (removing broken trip records, meaning trips with fewer than two known stops or without a known line or calendar and stop times at stops that do not exist, or fixing backward and incomplete stop times) are re-applied automatically when `refresh-all` fetches a newer file from the source; while a feed has unpublished draft edits waiting in the panel, its source refresh waits until an admin publishes or drops them. Dropping a feed's corrections returns it to the source as it is, and earlier corrected builds are never published again.
 
 ## Check GTFS feeds
 
@@ -359,9 +359,10 @@ Each feed supports three live-data sources on the panel's **Live data** tab, alo
 Each agency in the running release is served on the city's registered host, with no key:
 
 - `GET /feeds/<feed id>/gtfs.zip`: the GTFS file the running engine was built from, with the panel's corrections. It has an `ETag` and answers range requests.
-- `GET /feeds/<feed id>/gtfs-rt`: the agency's GTFS-RT v2.0 feed. When an external GTFS-RT URL is set, Transitloom caches upstream responses for 15 seconds (re-checking that the host resolves to a public address) and appends any active panel alerts and GPS-matched vehicles; when no external URL is set, Transitloom synthesizes the GTFS-RT feed directly from active panel alerts and live vehicles (or answers 404 when neither is active).
+- `GET /feeds/<feed id>/gtfs-rt`: the agency's GTFS-RT v2.0 feed. When an external GTFS-RT URL is set, Transitloom caches upstream responses for 15 seconds (re-checking that the host resolves to a public address) and appends any active panel alerts and GPS-matched vehicles; when no external URL is set, Transitloom synthesizes the GTFS-RT feed directly from active panel alerts and live vehicles; while neither is active the feed is valid and empty.
+- `GET /feeds/<feed id>/gtfs-rt/alerts`, `/vehicle-positions` and `/trip-updates`: the same feed with only that kind of live data, for apps that read each kind from its own address.
 
-On another host, for a feed that is not published, or for an unknown id, both answer 404. The panel's overview lists the addresses of the published feeds; give them to Google Maps, Moovit and other apps. `/feeds/*` is served by the server itself.
+On another host, for a feed that is not published, or for an unknown id, all of them answer 404. The panel's overview lists the addresses of the published feeds; give them to Google Maps, Moovit and other apps. `/feeds/*` is served by the server itself.
 
 ## Keep data current
 

@@ -42,13 +42,14 @@ var (
 
 // The GTFS files the panel edits, by name.
 const (
-	FileAgency    = "agency.txt"
-	FileStops     = "stops.txt"
-	FileRoutes    = "routes.txt"
-	FileCalendar  = "calendar.txt"
-	FileTrips     = "trips.txt"
-	FileStopTimes = "stop_times.txt"
-	FileShapes    = "shapes.txt"
+	FileAgency        = "agency.txt"
+	FileStops         = "stops.txt"
+	FileRoutes        = "routes.txt"
+	FileCalendar      = "calendar.txt"
+	FileCalendarDates = "calendar_dates.txt"
+	FileTrips         = "trips.txt"
+	FileStopTimes     = "stop_times.txt"
+	FileShapes        = "shapes.txt"
 )
 
 // AddedPrefix starts the id of every row added in the panel, so it cannot clash with the file's own ids.
@@ -56,13 +57,14 @@ const AddedPrefix = "tl-"
 
 // Flags live in the pseudo file repairsFile, which is not a GTFS file.
 const (
-	repairsFile       = "_repairs"
-	unpublishedFlag   = "unpublished"
-	removeBrokenFlag  = "remove_broken_trips"
-	fixStopTimesFlag  = "fix_stop_times"
-	removedTripPrefix = "remove_trip:"
-	carRoutePrefix    = "car_route:"
-	carsAllowedColumn = "cars_allowed"
+	repairsFile               = "_repairs"
+	unpublishedFlag           = "unpublished"
+	removeBrokenFlag          = "remove_broken_trips"
+	fixStopTimesFlag          = "fix_stop_times"
+	removedTripPrefix         = "remove_trip:"
+	removedCalendarDatePrefix = "remove_cal_date:"
+	carRoutePrefix            = "car_route:"
+	carsAllowedColumn         = "cars_allowed"
 )
 
 // Feeds is what the editor needs from the feeds module.
@@ -100,10 +102,13 @@ func NewID() string {
 // StopTimeKey is the key of a stop time. The sequence is a number, so the last separator is unambiguous.
 func StopTimeKey(tripID, sequence string) string { return tripID + "|" + sequence }
 
+// CalendarDateKey is the key of a calendar_dates.txt exception row.
+func CalendarDateKey(serviceID, date string) string { return serviceID + "|" + date }
+
 // editable reports whether rows of the file can be stored and keyed by rowKey.
 func editable(file string) bool {
 	switch file {
-	case FileAgency, FileStops, FileRoutes, FileCalendar, FileTrips, FileStopTimes, FileShapes:
+	case FileAgency, FileStops, FileRoutes, FileCalendar, FileCalendarDates, FileTrips, FileStopTimes, FileShapes:
 		return true
 	}
 	return false
@@ -116,6 +121,8 @@ func rowKey(file string, row map[string]string) string {
 	switch file {
 	case FileStopTimes:
 		return StopTimeKey(row["trip_id"], row["stop_sequence"])
+	case FileCalendarDates:
+		return CalendarDateKey(row["service_id"], row["date"])
 	case FileShapes:
 		return row["shape_id"] + "|" + row["shape_pt_sequence"]
 	case FileAgency:
@@ -268,7 +275,8 @@ func flagIsSet(ctx context.Context, m *Module, feedID, row string) (bool, error)
 	return found, err
 }
 
-// RemovesBrokenTrips reports whether the build leaves out trips that have no stop times or stops missing from the file.
+// RemovesBrokenTrips reports whether the build leaves out trips with fewer than two known stops or without a known
+// line or calendar, and stop times at stops missing from the file.
 func (m *Module) RemovesBrokenTrips(ctx context.Context, feedID string) (bool, error) {
 	return flagIsSet(ctx, m, feedID, removeBrokenFlag)
 }
@@ -321,6 +329,53 @@ func (m *Module) removedTrips(ctx context.Context, feedID string) (map[string]bo
 func (m *Module) SetTripRemoved(ctx context.Context, feedID, tripID string, removed bool) error {
 	return m.change(ctx, feedID, func(tx pgx.Tx) error {
 		if err := setFlagRow(ctx, tx, feedID, removedTripPrefix+tripID, removed); err != nil {
+			return err
+		}
+		return markUnpublished(ctx, tx, feedID)
+	})
+}
+
+// removedCalendarDates returns the service_id|date keys left out of calendar_dates.txt.
+func (m *Module) removedCalendarDates(ctx context.Context, feedID string) (map[string]bool, error) {
+	rows, err := m.pool.Query(ctx, `SELECT row_id FROM editing.edits
+		WHERE feed_id = $1 AND file = $2 AND starts_with(row_id, $3)`, feedID, repairsFile, removedCalendarDatePrefix)
+	if err != nil {
+		return nil, err
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(found))
+	for _, row := range found {
+		out[row[len(removedCalendarDatePrefix):]] = true
+	}
+	return out, nil
+}
+
+// SaveCalendarDate adds or updates a calendar_dates.txt exception and clears any removal flag for that key.
+func (m *Module) SaveCalendarDate(ctx context.Context, feedID, serviceID, date, exceptionType string) error {
+	key := CalendarDateKey(serviceID, date)
+	values := map[string]string{"service_id": serviceID, "date": date, "exception_type": exceptionType}
+	return m.change(ctx, feedID, func(tx pgx.Tx) error {
+		if err := setFlagRow(ctx, tx, feedID, removedCalendarDatePrefix+key, false); err != nil {
+			return err
+		}
+		if err := merge(ctx, tx, feedID, FileCalendarDates, key, values); err != nil {
+			return err
+		}
+		return markUnpublished(ctx, tx, feedID)
+	})
+}
+
+// RemoveCalendarDate deletes a panel-added exception and marks any upstream row for removal when built.
+func (m *Module) RemoveCalendarDate(ctx context.Context, feedID, serviceID, date string) error {
+	key := CalendarDateKey(serviceID, date)
+	return m.change(ctx, feedID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM editing.edits WHERE feed_id = $1 AND file = $2 AND row_id = $3`, feedID, FileCalendarDates, key); err != nil {
+			return err
+		}
+		if err := setFlagRow(ctx, tx, feedID, removedCalendarDatePrefix+key, true); err != nil {
 			return err
 		}
 		return markUnpublished(ctx, tx, feedID)

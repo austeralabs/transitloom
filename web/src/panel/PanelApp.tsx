@@ -677,7 +677,7 @@ export function PanelApp() {
                               })
                             }}
                           />
-                          <span>{t('Remove broken trip records: trips without stop times, and stop times tied to trips that do not exist')}</span>
+                          <span>{t('Remove broken trip records: trips with fewer than two known stops or without a known line or calendar, and stop times at stops that do not exist')}</span>
                         </label>
                       )}
                       {(timeProblemsFound || detail.fixesStopTimes) && (

@@ -388,27 +388,20 @@ func tripOfStopTime(key string) string {
 	return key[:strings.LastIndexByte(key, '|')]
 }
 
-// ServiceIDs returns the service ids from both files that can define them.
+// ServiceIDs returns the service ids from both files that can define them, with those added in the panel. A service
+// whose dates were all removed in the panel is still listed, so that dates can be given back to it.
 func (m *Module) ServiceIDs(ctx context.Context, feedID string) (map[string]bool, error) {
-	rows, err := m.Rows(ctx, feedID, FileCalendar)
-	if err != nil {
-		return nil, err
+	out := map[string]bool{}
+	for _, file := range []string{FileCalendar, FileCalendarDates} {
+		rows, err := m.Rows(ctx, feedID, file)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			out[row.Values["service_id"]] = true
+		}
 	}
-	out := make(map[string]bool, len(rows))
-	for _, row := range rows {
-		out[row.Values["service_id"]] = true
-	}
-	path, _, err := m.catalog.UpstreamFile(ctx, feedID)
-	if err != nil || path == "" {
-		return out, err
-	}
-	err = withZip(path, func(zr *zip.Reader) error {
-		return gtfs.Rows(zr, "calendar_dates.txt", func(row map[string]string) error {
-			out[row["service_id"]] = true
-			return nil
-		})
-	})
-	return out, err
+	return out, nil
 }
 
 // FirstAgencyID returns the feed's first agency id as the file gives it, for a new line when the feed names agencies.

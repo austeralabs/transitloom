@@ -553,6 +553,108 @@ func (p *panel) saveService(w http.ResponseWriter, r *http.Request, user *auth.U
 	p.saveRow(w, r, user, feed, FileCalendar, r.PathValue("serviceID"), "service_id", serviceValues(body), "edit_calendar")
 }
 
+type adminCalendarDate struct {
+	ServiceID     string `json:"serviceId"`
+	Date          string `json:"date"`
+	ExceptionType string `json:"exceptionType"`
+	Edited        bool   `json:"edited"`
+}
+
+type adminCalendarDates struct {
+	// ServiceIDs also names the services that only have dates, which the list of weekly periods leaves out.
+	ServiceIDs []string            `json:"serviceIds"`
+	Dates      []adminCalendarDate `json:"dates"`
+}
+
+func (p *panel) listCalendarDates(w http.ResponseWriter, r *http.Request, _ *auth.User, feed *feeds.Feed) {
+	ctx := r.Context()
+	rows, err := p.m.Rows(ctx, feed.ID, FileCalendarDates)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	removed, err := p.m.removedCalendarDates(ctx, feed.ID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	services, err := p.m.ServiceIDs(ctx, feed.ID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	out := make([]adminCalendarDate, 0, len(rows))
+	for _, row := range rows {
+		sid, date := row.Values["service_id"], row.Values["date"]
+		if removed[CalendarDateKey(sid, date)] {
+			continue
+		}
+		out = append(out, adminCalendarDate{
+			ServiceID:     sid,
+			Date:          date,
+			ExceptionType: row.Values["exception_type"],
+			Edited:        row.Edited,
+		})
+	}
+	slices.SortStableFunc(out, func(a, b adminCalendarDate) int {
+		if c := strings.Compare(a.Date, b.Date); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ServiceID, b.ServiceID)
+	})
+	httpx.OK(w, adminCalendarDates{ServiceIDs: sortedNames(services), Dates: out})
+}
+
+func (p *panel) saveCalendarDate(w http.ResponseWriter, r *http.Request, user *auth.User, feed *feeds.Feed) {
+	var body struct {
+		ServiceID     string `json:"serviceId"`
+		Date          string `json:"date"`
+		ExceptionType string `json:"exceptionType"`
+	}
+	if !httpx.Decode(w, r, &body) {
+		return
+	}
+	sid := strings.TrimSpace(body.ServiceID)
+	date := strings.TrimSpace(body.Date)
+	exc := strings.TrimSpace(body.ExceptionType)
+	if sid == "" || len(sid) > 200 || (exc != "1" && exc != "2") {
+		httpx.BadRequest(w, "Enter a calendar ID, a date and whether service is added or removed.")
+		return
+	}
+	if _, err := time.Parse("20060102", date); err != nil {
+		httpx.BadRequest(w, "Enter a valid date.")
+		return
+	}
+	if !p.hasFile(w, r, feed) {
+		return
+	}
+	if err := p.m.SaveCalendarDate(r.Context(), feed.ID, sid, date, exc); err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if !p.audit(w, r, user, &feed.ID, "edit_calendar_dates", sid+" "+date, map[string]string{"service_id": sid, "date": date, "exception_type": exc}) {
+		return
+	}
+	httpx.NoContent(w)
+}
+
+func (p *panel) removeCalendarDate(w http.ResponseWriter, r *http.Request, user *auth.User, feed *feeds.Feed) {
+	sid := strings.TrimSpace(r.PathValue("serviceID"))
+	date := strings.TrimSpace(r.PathValue("date"))
+	if sid == "" || date == "" {
+		httpx.NotFound(w)
+		return
+	}
+	if err := p.m.RemoveCalendarDate(r.Context(), feed.ID, sid, date); err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
+	if !p.audit(w, r, user, &feed.ID, "remove_calendar_date", sid+" "+date, nil) {
+		return
+	}
+	httpx.NoContent(w)
+}
+
 type adminTrip struct {
 	ID             string  `json:"id"`
 	RouteID        string  `json:"routeId"`
