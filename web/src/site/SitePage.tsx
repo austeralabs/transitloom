@@ -6,6 +6,7 @@ import { Logo } from '../Logo'
 import { Preferences } from '../Preferences'
 import { DataPathScene } from './DataPathScene'
 import { RouteDemo } from './RouteDemo'
+import { TransitObservatory } from './TransitObservatory'
 
 const GITHUB = 'https://github.com/austeralabs/transitloom'
 const CONTACT_EMAIL = 'support@transitloom.com'
@@ -45,6 +46,7 @@ export function SitePage() {
           <a className="wordmark" href="#top"><Logo size={32} />Transitloom</a>
           <nav className="site-nav" aria-label={t('Site')}>
             <a href="#how-it-works">{t('How it works')}</a>
+            <a href="#observatory">{t('Scorecard')}</a>
             <a href="/docs.html">{t('Docs')}</a>
             <a href="#community">{t('Community')}</a>
             <a href="#license">{t('License')}</a>
@@ -56,21 +58,16 @@ export function SitePage() {
         </div>
       </header>
       <main id="main-content">
-        <section className="hero">
-          <div className="site-wrap hero-grid">
-            <div className="hero-copy">
-              <p className="section-kicker"><span aria-hidden="true" />{t('Open-source transit data platform')}</p>
-              <h1>{t('Your city’s transit data in one place,')} <em>{t('correct on Google Maps and Moovit.')}</em></h1>
-              <p className="lede">{t('Bring your city’s routes, stops and schedules together. Check and publish GTFS and live updates for Google Maps, Moovit and other rider apps from your own server.')}</p>
-              <div className="hero-actions">
-                <a className="site-button site-button-primary" href="/docs.html#install"><BookOpen size={18} aria-hidden="true" />{t('Get started')}</a>
-                <a className="site-button" href={GITHUB}><Code2 size={19} aria-hidden="true" />{t('View source')}</a>
-              </div>
-              <a className="hero-license" href={`${GITHUB}/blob/main/LICENSE`}><ShieldCheck size={16} aria-hidden="true" />{t('Core licensed under AGPL-3.0')}</a>
-            </div>
-            <RouteDemo />
+        <TransitObservatory>
+          <p className="section-kicker"><span aria-hidden="true" />{t('Open-source transit data platform')}</p>
+          <h1>{t('Your city’s transit data in one place,')} <em>{t('correct on Google Maps and Moovit.')}</em></h1>
+          <p className="lede">{t('Bring your city’s routes, stops and schedules together. Check and publish GTFS and live updates for Google Maps, Moovit and other rider apps from your own server.')}</p>
+          <div className="hero-actions">
+            <a className="site-button site-button-primary" href="/docs.html#install"><BookOpen size={18} aria-hidden="true" />{t('Get started')}</a>
+            <a className="site-button" href={GITHUB}><Code2 size={19} aria-hidden="true" />{t('View source')}</a>
           </div>
-        </section>
+          <a className="hero-license" href={`${GITHUB}/blob/main/LICENSE`}><ShieldCheck size={16} aria-hidden="true" />{t('Core licensed under AGPL-3.0')}</a>
+        </TransitObservatory>
 
         <div className="standards">
           <div className="site-wrap standards-grid">
@@ -82,6 +79,17 @@ export function SitePage() {
         </div>
 
         <DataPathScene />
+
+        <section className="site-section preview-section">
+          <div className="site-wrap preview-grid">
+            <div>
+              <p className="section-kicker"><span aria-hidden="true" />{t('Route preview')}</p>
+              <h2>{t('Check the trips your riders see.')}</h2>
+              <p>{t('The route preview in the panel plans trips on your published data.')}</p>
+            </div>
+            <RouteDemo />
+          </div>
+        </section>
 
         <section className="site-section guides-section" id="guides">
           <div className="site-wrap">
@@ -146,7 +154,7 @@ export function SitePage() {
       <footer className="site-footer" id="contact">
         <div className="site-wrap">
           <a className="wordmark" href="#top"><Logo size={29} />Transitloom</a>
-          <p>{t('Made by Austera Labs')}</p>
+          <p>{t('Made by AusteraLabs')}</p>
           <nav aria-label={t('Project links')}>
             <a href="/docs.html">{t('Docs')}</a>
             <a href={GITHUB}>GitHub</a>

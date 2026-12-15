@@ -91,7 +91,7 @@ export function RouteDemo() {
   return (
     <section className="route-demo" id="route-demo" aria-labelledby="route-demo-title">
       <div className="route-demo-head">
-        <h2 id="route-demo-title"><MapPin size={16} aria-hidden="true" />{t('Route explorer')}</h2>
+        <h3 id="route-demo-title"><MapPin size={16} aria-hidden="true" />{t('Route explorer')}</h3>
         <span>{t('Sample network')}</span>
       </div>
       <div className="route-map" aria-hidden="true">

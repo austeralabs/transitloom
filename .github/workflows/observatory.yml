@@ -1,0 +1,33 @@
+name: observatory
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: node scripts/update-observatory.mjs
+
+      - name: Commit updated observatory snapshot
+        run: |
+          git add web/src/site/observatory.json
+          if git diff --cached --quiet; then
+            echo "No changes in observatory data."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update weekly open transit observatory snapshot"
+          git push

@@ -1,0 +1,1431 @@
+{
+  "source": "MobilityData Mobility Database",
+  "sourceUrl": "https://mobilitydatabase.org/",
+  "updatedAt": "2026-12-15",
+  "countries": [
+    {
+      "code": "US",
+      "gtfsFeeds": 1733,
+      "realtimeFeeds": 822,
+      "activeGtfs": 932,
+      "inactiveGtfs": 801,
+      "providerCount": 1473,
+      "sampleCities": [
+        "Portland",
+        "Athens",
+        "Saint Lawrence County",
+        "Los Angeles County",
+        "Avalon",
+        "San Diego County"
+      ],
+      "lat": 39.06,
+      "lon": -96.95
+    },
+    {
+      "code": "FR",
+      "gtfsFeeds": 800,
+      "realtimeFeeds": 422,
+      "activeGtfs": 509,
+      "inactiveGtfs": 291,
+      "providerCount": 346,
+      "sampleCities": [
+        "Rumilly",
+        "Aix-les-Bains",
+        "Saint-Étienne",
+        "Grenoble",
+        "Auxerre",
+        "Vannes"
+      ],
+      "lat": 46.28,
+      "lon": 3.15
+    },
+    {
+      "code": "JP",
+      "gtfsFeeds": 666,
+      "realtimeFeeds": 183,
+      "activeGtfs": 597,
+      "inactiveGtfs": 69,
+      "providerCount": 482,
+      "sampleCities": [
+        "Agematsu",
+        "Miyoshi",
+        "Akashi",
+        "Ena",
+        "Aki",
+        "Akishima"
+      ],
+      "lat": 35.6,
+      "lon": 136.59
+    },
+    {
+      "code": "CA",
+      "gtfsFeeds": 239,
+      "realtimeFeeds": 285,
+      "activeGtfs": 139,
+      "inactiveGtfs": 100,
+      "providerCount": 216,
+      "sampleCities": [
+        "London",
+        "Barrie",
+        "Victoria",
+        "Powell River",
+        "Whitehorse",
+        "Southern Gulf Islands Electoral Area"
+      ],
+      "lat": 48.03,
+      "lon": -98.03
+    },
+    {
+      "code": "ES",
+      "gtfsFeeds": 193,
+      "realtimeFeeds": 31,
+      "activeGtfs": 127,
+      "inactiveGtfs": 66,
+      "providerCount": 180,
+      "sampleCities": [
+        "Santa Cruz de Tenerife",
+        "San Cristóbal de La Laguna",
+        "Madrid",
+        "Valencia",
+        "Vitoria-Gasteiz",
+        "Barcelona"
+      ],
+      "lat": 40.7,
+      "lon": -2.51
+    },
+    {
+      "code": "IT",
+      "gtfsFeeds": 174,
+      "realtimeFeeds": 47,
+      "activeGtfs": 103,
+      "inactiveGtfs": 71,
+      "providerCount": 169,
+      "sampleCities": [
+        "Rapallo",
+        "Genoa",
+        "Bari",
+        "Biella",
+        "Milan",
+        "Venice"
+      ],
+      "lat": 43.47,
+      "lon": 11.38
+    },
+    {
+      "code": "AU",
+      "gtfsFeeds": 76,
+      "realtimeFeeds": 43,
+      "activeGtfs": 32,
+      "inactiveGtfs": 44,
+      "providerCount": 76,
+      "sampleCities": [
+        "Townsville City",
+        "Fraser Coast Regional",
+        "Redland City",
+        "Toowoomba Regional",
+        "Southern Downs Regional",
+        "Livingstone Shire"
+      ],
+      "lat": -24.28,
+      "lon": 131.65
+    },
+    {
+      "code": "PL",
+      "gtfsFeeds": 74,
+      "realtimeFeeds": 18,
+      "activeGtfs": 35,
+      "inactiveGtfs": 39,
+      "providerCount": 67,
+      "sampleCities": [
+        "Wrocław",
+        "Szczecin",
+        "Poznań County",
+        "Przemyśl",
+        "Krosno",
+        "Bydgoszcz"
+      ],
+      "lat": 51.37,
+      "lon": 19.4
+    },
+    {
+      "code": "IE",
+      "gtfsFeeds": 68,
+      "realtimeFeeds": 0,
+      "activeGtfs": 22,
+      "inactiveGtfs": 46,
+      "providerCount": 56,
+      "sampleCities": [
+        "Dublin",
+        "Kilkenny",
+        "Limerick",
+        "Galway",
+        "Dundalk",
+        "Donegal"
+      ],
+      "lat": 53.33,
+      "lon": -7.62
+    },
+    {
+      "code": "DE",
+      "gtfsFeeds": 60,
+      "realtimeFeeds": 3,
+      "activeGtfs": 34,
+      "inactiveGtfs": 26,
+      "providerCount": 53,
+      "sampleCities": [
+        "Landkreis Ravensburg",
+        "Landkreis Biberach",
+        "Zollernalbkreis",
+        "Ostalbkreis",
+        "Ulm",
+        "Landkreis Freudenstadt"
+      ],
+      "lat": 47.97,
+      "lon": 12.69
+    },
+    {
+      "code": "SE",
+      "gtfsFeeds": 58,
+      "realtimeFeeds": 88,
+      "activeGtfs": 50,
+      "inactiveGtfs": 8,
+      "providerCount": 61,
+      "sampleCities": [
+        "Norrtälje kommun",
+        "Östhammars kommun",
+        "Umeå kommun",
+        "Kiruna kommun"
+      ],
+      "lat": 43.3,
+      "lon": 16.45
+    },
+    {
+      "code": "PT",
+      "gtfsFeeds": 54,
+      "realtimeFeeds": 7,
+      "activeGtfs": 26,
+      "inactiveGtfs": 28,
+      "providerCount": 43,
+      "sampleCities": [
+        "Águeda",
+        "Ajuda",
+        "Santa Maria Maior",
+        "Caparica e Trafaria",
+        "Santo António",
+        "Cascais e Estoril"
+      ],
+      "lat": 38.73,
+      "lon": -9.17
+    },
+    {
+      "code": "GB",
+      "gtfsFeeds": 48,
+      "realtimeFeeds": 0,
+      "activeGtfs": 42,
+      "inactiveGtfs": 6,
+      "providerCount": 48,
+      "sampleCities": [
+        "Surrey",
+        "London",
+        "Manchester",
+        "Kent",
+        "Brighton and Hove",
+        "Scottish Borders"
+      ],
+      "lat": 51.43,
+      "lon": -1.27
+    },
+    {
+      "code": "RO",
+      "gtfsFeeds": 33,
+      "realtimeFeeds": 10,
+      "activeGtfs": 32,
+      "inactiveGtfs": 1,
+      "providerCount": 33,
+      "sampleCities": [
+        "Bucharest",
+        "Oradea Metropolitan Area",
+        "Iași",
+        "Cluj"
+      ],
+      "lat": 45.82,
+      "lon": 25.43
+    },
+    {
+      "code": "FI",
+      "gtfsFeeds": 30,
+      "realtimeFeeds": 15,
+      "activeGtfs": 21,
+      "inactiveGtfs": 9,
+      "providerCount": 33,
+      "sampleCities": [
+        "Turku",
+        "Helsinki",
+        "Hämeenkyrö",
+        "Jyväskylä",
+        "Kuopio",
+        "Oulu"
+      ],
+      "lat": 61.67,
+      "lon": 25.68
+    },
+    {
+      "code": "EE",
+      "gtfsFeeds": 29,
+      "realtimeFeeds": 2,
+      "activeGtfs": 27,
+      "inactiveGtfs": 2,
+      "providerCount": 23,
+      "sampleCities": [
+        "Tallinn",
+        "Valga vald",
+        "Anija vald",
+        "Alutaguse vald",
+        "Tapa vald"
+      ],
+      "lat": 37.14,
+      "lon": 36.32
+    },
+    {
+      "code": "IN",
+      "gtfsFeeds": 27,
+      "realtimeFeeds": 1,
+      "activeGtfs": 16,
+      "inactiveGtfs": 11,
+      "providerCount": 24,
+      "sampleCities": [
+        "Malkajgiri mandal",
+        "Kochi",
+        "Narela Tehsil",
+        "Kanayannur",
+        "Bengaluru",
+        "Sangameshwar"
+      ],
+      "lat": 19.96,
+      "lon": 76.55
+    },
+    {
+      "code": "TR",
+      "gtfsFeeds": 26,
+      "realtimeFeeds": 0,
+      "activeGtfs": 22,
+      "inactiveGtfs": 4,
+      "providerCount": 26,
+      "sampleCities": [
+        "İzmit",
+        "Torbalı",
+        "Balçova",
+        "Karşıyaka",
+        "Konak",
+        "Isparta Merkez"
+      ],
+      "lat": 39.18,
+      "lon": 31.93
+    },
+    {
+      "code": "BE",
+      "gtfsFeeds": 20,
+      "realtimeFeeds": 13,
+      "activeGtfs": 12,
+      "inactiveGtfs": 8,
+      "providerCount": 12,
+      "sampleCities": [
+        "Antwerp",
+        "City of Brussels",
+        "Charleroi",
+        "Saint-Gilles - Sint-Gillis",
+        "De Panne",
+        "Péruwelz"
+      ],
+      "lat": 50.23,
+      "lon": 5.51
+    },
+    {
+      "code": "BR",
+      "gtfsFeeds": 19,
+      "realtimeFeeds": 0,
+      "activeGtfs": 7,
+      "inactiveGtfs": 12,
+      "providerCount": 12,
+      "sampleCities": [
+        "Metropolitan Region of Porto Alegre",
+        "Região Metropolitana de São Paulo",
+        "Região Metropolitana de Belo Horizonte",
+        "Região Geográfica Intermediária de Pelotas",
+        "Região Metropolitana do Rio de Janeiro",
+        "Fortaleza"
+      ],
+      "lat": -15.02,
+      "lon": -42.67
+    },
+    {
+      "code": "HU",
+      "gtfsFeeds": 18,
+      "realtimeFeeds": 6,
+      "activeGtfs": 8,
+      "inactiveGtfs": 10,
+      "providerCount": 17,
+      "sampleCities": [
+        "Pécs",
+        "Budapest",
+        "Szeged",
+        "Budaörs",
+        "Miskolc",
+        "Veszprém"
+      ],
+      "lat": 47.14,
+      "lon": 19.43
+    },
+    {
+      "code": "MY",
+      "gtfsFeeds": 18,
+      "realtimeFeeds": 1,
+      "activeGtfs": 18,
+      "inactiveGtfs": 0,
+      "providerCount": 14,
+      "sampleCities": [
+        "Johor Bahru",
+        "Kota Setar",
+        "Kota Bharu",
+        "Hulu Terengganu",
+        "Bagan Datuk",
+        "Alor Gajah"
+      ],
+      "lat": 3.53,
+      "lon": 99.74
+    },
+    {
+      "code": "BG",
+      "gtfsFeeds": 17,
+      "realtimeFeeds": 7,
+      "activeGtfs": 12,
+      "inactiveGtfs": 5,
+      "providerCount": 16,
+      "sampleCities": [
+        "Pleven",
+        "Vitosha",
+        "Aitos",
+        "Blagoevgrad",
+        "Stara Zagora",
+        "Kazanlak"
+      ],
+      "lat": 42.74,
+      "lon": 25.14
+    },
+    {
+      "code": "MX",
+      "gtfsFeeds": 17,
+      "realtimeFeeds": 0,
+      "activeGtfs": 6,
+      "inactiveGtfs": 11,
+      "providerCount": 14,
+      "sampleCities": [
+        "Gustavo A. Madero",
+        "Oaxaca de Juárez",
+        "Puerto Vallarta",
+        "Solidaridad",
+        "Guadalajara",
+        "Toluca"
+      ],
+      "lat": 19.92,
+      "lon": -99.28
+    },
+    {
+      "code": "NZ",
+      "gtfsFeeds": 16,
+      "realtimeFeeds": 10,
+      "activeGtfs": 10,
+      "inactiveGtfs": 6,
+      "providerCount": 16,
+      "sampleCities": [
+        "Dunedin City",
+        "Tauranga City",
+        "Wellington City",
+        "Thames-Coromandel District",
+        "Waimakariri District",
+        "Hamilton City"
+      ],
+      "lat": -39.37,
+      "lon": 173.8
+    },
+    {
+      "code": "LV",
+      "gtfsFeeds": 14,
+      "realtimeFeeds": 0,
+      "activeGtfs": 12,
+      "inactiveGtfs": 2,
+      "providerCount": 13,
+      "sampleCities": [
+        "Liepaja",
+        "Jūrmala",
+        "Daugavpils",
+        "Jelgava",
+        "Valmiera",
+        "Ventspils"
+      ],
+      "lat": 56.83,
+      "lon": 24.3
+    },
+    {
+      "code": "CL",
+      "gtfsFeeds": 11,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 9,
+      "providerCount": 8,
+      "sampleCities": [
+        "Temuco",
+        "Rancagua",
+        "Talca",
+        "Provincia de Santiago",
+        "Santiago"
+      ],
+      "lat": -33.74,
+      "lon": -70.69
+    },
+    {
+      "code": "LT",
+      "gtfsFeeds": 11,
+      "realtimeFeeds": 5,
+      "activeGtfs": 11,
+      "inactiveGtfs": 0,
+      "providerCount": 13,
+      "sampleCities": [
+        "Druskininkų savivaldybė",
+        "Kauno miesto savivaldybė",
+        "Klaipėda City Municipality",
+        "Panevėžio miesto savivaldybė",
+        "Vilnius city municipality",
+        "Alytaus miesto savivaldybė"
+      ],
+      "lat": 55.12,
+      "lon": 23.69
+    },
+    {
+      "code": "TH",
+      "gtfsFeeds": 11,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 9,
+      "providerCount": 10,
+      "sampleCities": [],
+      "lat": 17.53,
+      "lon": 99.7
+    },
+    {
+      "code": "CH",
+      "gtfsFeeds": 10,
+      "realtimeFeeds": 3,
+      "activeGtfs": 5,
+      "inactiveGtfs": 5,
+      "providerCount": 7,
+      "sampleCities": [
+        "Interlaken-Oberhasli administrative district",
+        "Bern-Mittelland administrative district",
+        "Troinex",
+        "Basel",
+        "Saint-Gingolph",
+        "Meyrin"
+      ],
+      "lat": 46.99,
+      "lon": 6.35
+    },
+    {
+      "code": "CZ",
+      "gtfsFeeds": 9,
+      "realtimeFeeds": 14,
+      "activeGtfs": 6,
+      "inactiveGtfs": 3,
+      "providerCount": 13,
+      "sampleCities": [
+        "Prague",
+        "Olomouc",
+        "Liberec",
+        "Bohumín",
+        "Brno",
+        "Plzeň"
+      ],
+      "lat": 55.95,
+      "lon": 16.59
+    },
+    {
+      "code": "TW",
+      "gtfsFeeds": 9,
+      "realtimeFeeds": 1,
+      "activeGtfs": 0,
+      "inactiveGtfs": 9,
+      "providerCount": 10,
+      "sampleCities": [
+        "Yuanlin City",
+        "Caotun Township",
+        "Zhushan Township"
+      ],
+      "lat": 24.33,
+      "lon": 121.09
+    },
+    {
+      "code": "UA",
+      "gtfsFeeds": 9,
+      "realtimeFeeds": 3,
+      "activeGtfs": 8,
+      "inactiveGtfs": 1,
+      "providerCount": 10,
+      "sampleCities": [
+        "Lviv Raion",
+        "Uzhhorod Raion",
+        "Stryi Raion",
+        "Бучанський район",
+        "Одеський район",
+        "Uman Raion"
+      ],
+      "lat": 49.38,
+      "lon": 26.84
+    },
+    {
+      "code": "ID",
+      "gtfsFeeds": 8,
+      "realtimeFeeds": 0,
+      "activeGtfs": 5,
+      "inactiveGtfs": 3,
+      "providerCount": 8,
+      "sampleCities": [
+        "Duren Sawit",
+        "Rambutan",
+        "Ciracas",
+        "Menteng",
+        "Cempaka Putih",
+        "Bogor"
+      ],
+      "lat": -6.16,
+      "lon": 107.76
+    },
+    {
+      "code": "RS",
+      "gtfsFeeds": 8,
+      "realtimeFeeds": 0,
+      "activeGtfs": 5,
+      "inactiveGtfs": 3,
+      "providerCount": 8,
+      "sampleCities": [
+        "Vozdovac Urban Municipality",
+        "Градска општина Палилула",
+        "Savski Venac Urban Municipality",
+        "City of Belgrade",
+        "City of Subotica"
+      ],
+      "lat": 44.41,
+      "lon": 20.78
+    },
+    {
+      "code": "AT",
+      "gtfsFeeds": 7,
+      "realtimeFeeds": 3,
+      "activeGtfs": 2,
+      "inactiveGtfs": 5,
+      "providerCount": 6,
+      "sampleCities": [
+        "Bezirk Amstetten",
+        "Bezirk Gmunden",
+        "Arnoldstein",
+        "Villach"
+      ],
+      "lat": 39.35,
+      "lon": 13.7
+    },
+    {
+      "code": "CO",
+      "gtfsFeeds": 7,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 5,
+      "providerCount": 4,
+      "sampleCities": [
+        "Vereda La cueva",
+        "Comuna 17",
+        "Localidad Kennedy"
+      ],
+      "lat": 5.94,
+      "lon": -75.12
+    },
+    {
+      "code": "CY",
+      "gtfsFeeds": 7,
+      "realtimeFeeds": 0,
+      "activeGtfs": 7,
+      "inactiveGtfs": 0,
+      "providerCount": 7,
+      "sampleCities": [
+        "Nicosia"
+      ],
+      "lat": 34.97,
+      "lon": 33.22
+    },
+    {
+      "code": "HR",
+      "gtfsFeeds": 7,
+      "realtimeFeeds": 1,
+      "activeGtfs": 3,
+      "inactiveGtfs": 4,
+      "providerCount": 6,
+      "sampleCities": [
+        "Općina Matulji",
+        "Grad Šibenik",
+        "Zagreb"
+      ],
+      "lat": 45.69,
+      "lon": 16.67
+    },
+    {
+      "code": "SK",
+      "gtfsFeeds": 7,
+      "realtimeFeeds": 0,
+      "activeGtfs": 3,
+      "inactiveGtfs": 4,
+      "providerCount": 6,
+      "sampleCities": [
+        "Region of Prešov",
+        "District of Senec",
+        "Košice",
+        "District of Dunajská Streda",
+        "District of Bratislava V"
+      ],
+      "lat": 48.41,
+      "lon": 18.3
+    },
+    {
+      "code": "EG",
+      "gtfsFeeds": 6,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 4,
+      "providerCount": 4,
+      "sampleCities": [
+        "Portsaid"
+      ],
+      "lat": 29.7,
+      "lon": 31.31
+    },
+    {
+      "code": "NO",
+      "gtfsFeeds": 6,
+      "realtimeFeeds": 0,
+      "activeGtfs": 4,
+      "inactiveGtfs": 2,
+      "providerCount": 6,
+      "sampleCities": [],
+      "lat": 60.03,
+      "lon": 11.93
+    },
+    {
+      "code": "SI",
+      "gtfsFeeds": 6,
+      "realtimeFeeds": 0,
+      "activeGtfs": 4,
+      "inactiveGtfs": 2,
+      "providerCount": 5,
+      "sampleCities": [
+        "Koper / Capodistria"
+      ],
+      "lat": 46.15,
+      "lon": 14.46
+    },
+    {
+      "code": "DZ",
+      "gtfsFeeds": 5,
+      "realtimeFeeds": 3,
+      "activeGtfs": 3,
+      "inactiveGtfs": 2,
+      "providerCount": 5,
+      "sampleCities": [
+        "Rouiba District",
+        "Tinduf Disctrict",
+        "Sidi M'Hamed District"
+      ],
+      "lat": 49.34,
+      "lon": -48.8
+    },
+    {
+      "code": "GR",
+      "gtfsFeeds": 5,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 5,
+      "providerCount": 5,
+      "sampleCities": [
+        "Δήμος Ορεστιάδας",
+        "Municipality of Athens"
+      ],
+      "lat": 38.41,
+      "lon": 23.79
+    },
+    {
+      "code": "MA",
+      "gtfsFeeds": 5,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 3,
+      "providerCount": 4,
+      "sampleCities": [
+        "Pachalik de Tétouan باشوية تطوان",
+        "Pachalik de Beni Mellal",
+        "Pachalik Dar Bouazza",
+        "caïdat de Oulad Azzouz",
+        "caïdat de Mzamza"
+      ],
+      "lat": 33,
+      "lon": -7.12
+    },
+    {
+      "code": "AR",
+      "gtfsFeeds": 4,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 4,
+      "providerCount": 4,
+      "sampleCities": [],
+      "lat": -33.66,
+      "lon": -60.44
+    },
+    {
+      "code": "CM",
+      "gtfsFeeds": 4,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 4,
+      "providerCount": 2,
+      "sampleCities": [
+        "Communauté urbaine de Douala",
+        "Wouri"
+      ],
+      "lat": 4.05,
+      "lon": 9.72
+    },
+    {
+      "code": "ET",
+      "gtfsFeeds": 4,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 3,
+      "providerCount": 4,
+      "sampleCities": [],
+      "lat": 8.99,
+      "lon": 38.78
+    },
+    {
+      "code": "AE",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 2,
+      "providerCount": 2,
+      "sampleCities": [
+        "Abu Dhabi"
+      ],
+      "lat": 24.94,
+      "lon": 55.44
+    },
+    {
+      "code": "AL",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 3,
+      "inactiveGtfs": 0,
+      "providerCount": 3,
+      "sampleCities": [
+        "Tiranë",
+        "Vlorë",
+        "Elbasan"
+      ],
+      "lat": 41.14,
+      "lon": 21.15
+    },
+    {
+      "code": "CN",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 3,
+      "inactiveGtfs": 0,
+      "providerCount": 3,
+      "sampleCities": [
+        "Kwun Tong District",
+        "Tai Po District",
+        "Chenggong District"
+      ],
+      "lat": 22.08,
+      "lon": 110.04
+    },
+    {
+      "code": "CR",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 2,
+      "providerCount": 2,
+      "sampleCities": [
+        "Cantón Quepos",
+        "Cantón Alajuela"
+      ],
+      "lat": 9.93,
+      "lon": -84.15
+    },
+    {
+      "code": "DK",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 2,
+      "providerCount": 3,
+      "sampleCities": [],
+      "lat": 46.71,
+      "lon": 2.3
+    },
+    {
+      "code": "KE",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 2,
+      "providerCount": 3,
+      "sampleCities": [],
+      "lat": -1.26,
+      "lon": 36.85
+    },
+    {
+      "code": "LU",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 1,
+      "activeGtfs": 0,
+      "inactiveGtfs": 3,
+      "providerCount": 3,
+      "sampleCities": [
+        "Luxembourg"
+      ],
+      "lat": 49.97,
+      "lon": 6.48
+    },
+    {
+      "code": "MK",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 2,
+      "activeGtfs": 3,
+      "inactiveGtfs": 0,
+      "providerCount": 3,
+      "sampleCities": [
+        "Skopje"
+      ],
+      "lat": 42.07,
+      "lon": 21.52
+    },
+    {
+      "code": "NI",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 3,
+      "providerCount": 3,
+      "sampleCities": [
+        "Managua (Municipio)",
+        "Leon (Municipality)",
+        "Estelí (Municipio)"
+      ],
+      "lat": 12.54,
+      "lon": -86.32
+    },
+    {
+      "code": "PH",
+      "gtfsFeeds": 3,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 1,
+      "providerCount": 3,
+      "sampleCities": [
+        "Manila"
+      ],
+      "lat": 14.57,
+      "lon": 121.06
+    },
+    {
+      "code": "BA",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 0,
+      "providerCount": 2,
+      "sampleCities": [
+        "Central Bosnia Canton"
+      ],
+      "lat": 45.79,
+      "lon": 16.08
+    },
+    {
+      "code": "BO",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 0,
+      "providerCount": 2,
+      "sampleCities": [
+        "Pedro Domingo Murillo",
+        "Capinota"
+      ],
+      "lat": -16.97,
+      "lon": -67.13
+    },
+    {
+      "code": "CD",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 2,
+      "providerCount": 2,
+      "sampleCities": [],
+      "lat": -4.26,
+      "lon": 15.39
+    },
+    {
+      "code": "CI",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 2,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 5.36,
+      "lon": -3.98
+    },
+    {
+      "code": "GH",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 2,
+      "sampleCities": [
+        "Accra Metropolitan District",
+        "Kumasi"
+      ],
+      "lat": 5.64,
+      "lon": -0.21
+    },
+    {
+      "code": "GL",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 64.18,
+      "lon": -51.7
+    },
+    {
+      "code": "IL",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [
+        "Beersheba Subdistrict",
+        "Haifa Subdistrict"
+      ],
+      "lat": 31.39,
+      "lon": 35.06
+    },
+    {
+      "code": "MC",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [
+        "Monte-Carlo"
+      ],
+      "lat": 43.74,
+      "lon": 7.42
+    },
+    {
+      "code": "MD",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 3,
+      "activeGtfs": 2,
+      "inactiveGtfs": 0,
+      "providerCount": 2,
+      "sampleCities": [
+        "Chișinău Municipality",
+        "Ungheni"
+      ],
+      "lat": 47.09,
+      "lon": 28.76
+    },
+    {
+      "code": "ME",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 2,
+      "sampleCities": [
+        "Podgorica"
+      ],
+      "lat": 43,
+      "lon": 19.5
+    },
+    {
+      "code": "OM",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 2,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 2,
+      "sampleCities": [
+        "Dhofar"
+      ],
+      "lat": 20.98,
+      "lon": 54.45
+    },
+    {
+      "code": "PE",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 0,
+      "providerCount": 2,
+      "sampleCities": [
+        "Puno",
+        "Trujillo"
+      ],
+      "lat": -11.95,
+      "lon": -74.93
+    },
+    {
+      "code": "RU",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 2,
+      "providerCount": 2,
+      "sampleCities": [
+        "округ № 65"
+      ],
+      "lat": 57.78,
+      "lon": 33.68
+    },
+    {
+      "code": "RW",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 2,
+      "providerCount": 1,
+      "sampleCities": [
+        "Gasabo District"
+      ],
+      "lat": -1.95,
+      "lon": 30.1
+    },
+    {
+      "code": "SG",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 2,
+      "inactiveGtfs": 0,
+      "providerCount": 2,
+      "sampleCities": [],
+      "lat": 1.39,
+      "lon": 103.81
+    },
+    {
+      "code": "TN",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 2,
+      "sampleCities": [
+        "صقانص"
+      ],
+      "lat": 34.47,
+      "lon": 10.18
+    },
+    {
+      "code": "UG",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 2,
+      "providerCount": 2,
+      "sampleCities": [
+        "Kampala Capital City"
+      ],
+      "lat": 0.26,
+      "lon": 32.6
+    },
+    {
+      "code": "ZA",
+      "gtfsFeeds": 2,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 1,
+      "providerCount": 2,
+      "sampleCities": [
+        "Cape Winelands District Municipality",
+        "Nelson Mandela Bay Metropolitan Municipality"
+      ],
+      "lat": -33.9,
+      "lon": 22.2
+    },
+    {
+      "code": "AZ",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [
+        "Sabunchu Raion"
+      ],
+      "lat": 40.29,
+      "lon": 49.88
+    },
+    {
+      "code": "BJ",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [
+        "Cotonou"
+      ],
+      "lat": 11.73,
+      "lon": -7.52
+    },
+    {
+      "code": "BM",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 32.32,
+      "lon": -64.76
+    },
+    {
+      "code": "DO",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 19.15,
+      "lon": -70.84
+    },
+    {
+      "code": "EC",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [
+        "Cuenca"
+      ],
+      "lat": -2.9,
+      "lon": -78.99
+    },
+    {
+      "code": "GE",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 21.26,
+      "lon": 24.92
+    },
+    {
+      "code": "GG",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 49.44,
+      "lon": -2.44
+    },
+    {
+      "code": "GT",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [
+        "Ciudad de Guatemala"
+      ],
+      "lat": 14.62,
+      "lon": -90.51
+    },
+    {
+      "code": "HN",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": null,
+      "lon": null
+    },
+    {
+      "code": "IS",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [
+        "Reykjavik"
+      ],
+      "lat": 64.78,
+      "lon": -18.82
+    },
+    {
+      "code": "KH",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [
+        "Khan Russey Keo"
+      ],
+      "lat": 11.6,
+      "lon": 104.92
+    },
+    {
+      "code": "LK",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 3,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [
+        "Colombo District"
+      ],
+      "lat": 6.91,
+      "lon": 79.92
+    },
+    {
+      "code": "ML",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [
+        "Bamako"
+      ],
+      "lat": null,
+      "lon": null
+    },
+    {
+      "code": "NG",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [
+        "Ajeromi/Ifelodun"
+      ],
+      "lat": 6.5,
+      "lon": 3.41
+    },
+    {
+      "code": "PK",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 29.59,
+      "lon": 71.01
+    },
+    {
+      "code": "SA",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": null,
+      "lon": null
+    },
+    {
+      "code": "SL",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [
+        "Western Area Urban"
+      ],
+      "lat": 8.42,
+      "lon": -13.17
+    },
+    {
+      "code": "UY",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": -34.45,
+      "lon": -57.82
+    },
+    {
+      "code": "XK",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 1,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": 48.13,
+      "lon": 15.54
+    },
+    {
+      "code": "ZW",
+      "gtfsFeeds": 1,
+      "realtimeFeeds": 0,
+      "activeGtfs": 0,
+      "inactiveGtfs": 1,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": null,
+      "lon": null
+    },
+    {
+      "code": "NL",
+      "gtfsFeeds": 0,
+      "realtimeFeeds": 1,
+      "activeGtfs": 0,
+      "inactiveGtfs": 0,
+      "providerCount": 1,
+      "sampleCities": [],
+      "lat": null,
+      "lon": null
+    }
+  ]
+}
