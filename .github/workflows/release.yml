@@ -57,6 +57,9 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
 
       # Published last, so the panels only offer a release whose image is signed.
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --title "$GITHUB_REF_NAME"
+      # checkout leaves the tag without its notes, so the tag is fetched again.
+      - run: |
+          git fetch --depth=1 origin "+$GITHUB_REF:$GITHUB_REF"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --title "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
