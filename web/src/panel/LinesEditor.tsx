@@ -1,21 +1,20 @@
+import { LoadError } from './LoadError'
 import { locale, t } from '../i18n'
-import { FileUp, ListOrdered, Pencil, Plus, Route, Trash2 } from 'lucide-react'
+import { ChevronRight, Clock3, Settings2, FileUp, ListOrdered, Pencil, Plus, Route, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { dayLabel, daysUntil, fromDateInput, modeColors, runLines, toDateInput } from '../format'
-import { ModeIcon } from '../ModeIcon'
+import { dayLabel, daysUntil, fromDateInput, runLines, toDateInput } from '../format'
+import { LineBadge, LineSummary, RecordSearch, TransitBrowser } from './TransitBrowser'
 import { AdminError, UnauthorizedError, type AdminApi, type AdminDirection, type AdminLine, type AdminLineDetail, type AdminSchedule } from './adminApi'
+import { useFormClose } from './useLeaveWarning'
 import { Modal, useConfirm } from './Dialog'
 import { BandFields, DayFields, LineForm, NO_DAYS, newDraft, takenDays, toBands, type BandDraft, type ScheduleDraft } from './LineForm'
 import { StopPicker, type PickedStop } from './StopPicker'
 import { TimetableImportDialog } from './TimetableImportDialog'
-import { TripsEditor } from './TripsEditor'
-import { leaveUnsaved } from './useLeaveWarning'
-import { useReveal } from './useReveal'
 
-const MODES: Record<string, string> = { '0': 'tram', '1': 'subway', '2': 'rail', '3': 'bus', '4': 'ferry', '5': 'funicular', '6': 'aeriallift', '7': 'funicular', '11': 'bus' }
 const EXPIRY_WARNING_DAYS = 14
 
-type Props = { api: AdminApi; feedId: string; hasFile: boolean; onChanged: () => void; onUnauthorized: () => void }
+type LineNavigation = { active: boolean; onTrips: (line: AdminLine) => void }
+type Props = LineNavigation & { api: AdminApi; feedId: string; hasFile: boolean; onChanged: () => void; onUnauthorized: () => void }
 
 function failureText(error: unknown) {
   return error instanceof AdminError ? error.message : t('The action could not be completed. Try again.')
@@ -23,35 +22,37 @@ function failureText(error: unknown) {
 
 export const lineTitle = (line: Pick<AdminLine, 'shortName' | 'longName'>) => [line.shortName, line.longName].filter(Boolean).join(' · ') || t('Unnamed line')
 
-export function LinesEditor({ api, feedId, hasFile, onChanged, onUnauthorized }: Props) {
+export function LinesEditor({ api, feedId, active, onTrips, hasFile, onChanged, onUnauthorized }: Props) {
   const [lines, setLines] = useState<AdminLine[] | null>(null)
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   const [drawing, setDrawing] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
-  const detail = useReveal(adding || selected)
-  const { confirm, dialog } = useConfirm()
 
   useEffect(() => {
+    if (!active || !hasFile) return
     let current = true
     api.lines(feedId).then(
       (loaded) => {
-        if (current) setLines(loaded)
+        if (!current) return
+        setLoadError(null)
+        setLines(loaded)
       },
       (failure) => {
         if (!current) return
         if (failure instanceof UnauthorizedError) onUnauthorized()
-        else setError(failureText(failure))
+        else setLoadError(failureText(failure))
       },
     )
     return () => {
       current = false
     }
-  }, [api, feedId, reload, onUnauthorized])
+  }, [active, hasFile, api, feedId, reload, onUnauthorized])
 
   function changed() {
     onChanged()
@@ -109,6 +110,7 @@ export function LinesEditor({ api, feedId, hasFile, onChanged, onUnauthorized }:
         onUnauthorized={onUnauthorized}
         onCreated={(id) => {
           setAdding(false)
+          setFilter('')
           setSelected(id)
           changed()
         }}
@@ -118,53 +120,62 @@ export function LinesEditor({ api, feedId, hasFile, onChanged, onUnauthorized }:
 
   const text = filter.trim().toLocaleLowerCase('tr-TR')
   const shown = (lines ?? []).filter((line) => !text || lineTitle(line).toLocaleLowerCase('tr-TR').includes(text))
-
-  return (
-    <div className="trips-editor">
-      <div className="editor-list">
-        <div><button type="button" className="secondary" onClick={() => void leaveUnsaved(confirm, () => setAdding(true))}><Plus size={16} aria-hidden="true" />{t('Add a new line')}</button> <button type="button" className="secondary" onClick={() => setImporting(true)}><FileUp size={16} aria-hidden="true" />{t('Add from Excel timetable')}</button> {lines?.some((line) => ['3', '11'].includes(line.type)) && <button type="button" className="secondary" disabled={drawing !== null} onClick={() => void drawAll()}><Route size={16} aria-hidden="true" />{drawing ?? t('Draw all bus paths')}</button>}</div>
-        {importing && <TimetableImportDialog api={api} feedId={feedId} onClose={() => setImporting(false)} onUnauthorized={onUnauthorized} onImported={() => { setImporting(false); changed() }} />}
-        <label className="field"><span>{t('Search lines')}</span><input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} /></label>
-        {error && <p role="alert" className="form-error">{error}</p>}
-        {!lines && !error && <p role="status" className="muted">{t('Reading lines, large data can take a few seconds…')}</p>}
-        {lines && <p role="status" className="muted">{t('{length} line|{length} lines', { length: shown.length })}</p>}
-        <ul className="stop-list">
-          {shown.map((line) => (
-            <li key={line.id}>
-              <button type="button" className={`stop-option line-option ${selected === line.id ? 'selected' : ''}`} aria-pressed={selected === line.id} onClick={() => void leaveUnsaved(confirm, () => setSelected(line.id))}>
-                <LineBadge line={line} />
-                <span className="line-text">
-                  <span className="line-name">{line.longName || (!line.shortName && t('Unnamed line'))}{line.carriesCars && <span className="muted">{' '}{t('· takes cars')}</span>}{line.approximate && <span className="muted">{' '}{t('· approximate times')}</span>}</span>
-                  <span className="muted line-trips">{line.tripCount === 0 ? t('No trips') : t('{v0} trip|{v0} trips', { v0: line.tripCount.toLocaleString(locale()) })}</span>
+  const trips = shown.reduce((total, line) => total + line.tripCount, 0)
+  const list = (
+    <>
+      <RecordSearch label={t('Search lines')} value={filter} onChange={(value) => { setFilter(value); setSelected(null) }} />
+      {lines && (
+        <p role="status" className="record-count">
+          {t('{length} line|{length} lines', { length: shown.length.toLocaleString(locale()) })}
+          <span className="mobile-total"> · {t('{v0} trip|{v0} trips', { v0: trips.toLocaleString(locale()) })}</span>
+        </p>
+      )}
+      {loadError && <LoadError message={loadError} retry={() => { setLoadError(null); setReload(count => count + 1) }} />}
+      {!lines && !loadError && <p role="status" className="record-empty">{t('Reading lines, large data can take a few seconds…')}</p>}
+      {lines && !shown.length && <p className="record-empty">{text ? t('No matching lines.') : t('No lines yet. Add a line or import a timetable.')}</p>}
+      <ul className="record-rows" key={text}>
+        {shown.map((line) => (
+          <li key={line.id}>
+            <button type="button" className="record-option" data-record={line.id} aria-pressed={selected === line.id} onClick={() => setSelected(line.id)}>
+              <LineBadge line={line} />
+              <span className="record-text">
+                {(line.longName || !line.shortName) && <strong>{line.longName || t('Unnamed line')}</strong>}
+                <span className="muted">
+                  {line.tripCount === 0 ? t('No trips') : t('{v0} trip|{v0} trips', { v0: line.tripCount.toLocaleString(locale()) })}
+                  {line.carriesCars && <> {t('· takes cars')}</>}{line.approximate && <> {t('· approximate times')}</>}
                 </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div ref={detail} className="editor-detail">
-        {selected
-          ? <LinePage key={selected} api={api} feedId={feedId} routeId={selected} onChanged={changed} onRemoved={() => { setSelected(null); changed() }} onUnauthorized={onUnauthorized} />
-          : <p className="muted stop-placeholder">{t('Choose a line from the list to see or change it.')}</p>}
-      </div>
-      {dialog}
-    </div>
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
-}
 
-/** A line's number on its mode's color, as riders see it on the sign. */
-function LineBadge({ line }: { line: AdminLine }) {
-  const mode = MODES[line.type] ?? 'other'
   return (
-    <span className="line-chip" style={{ background: modeColors[mode] ?? modeColors.other }}>
-      <ModeIcon mode={mode} size={14} />
-      {line.shortName}
-    </span>
+    <section className="transit-screen" aria-label={t('Lines')}>
+      <div className="transit-header">
+        <h2>{t('Lines')}</h2>
+        <div className="card-actions">
+          {lines?.some((line) => ['3', '11'].includes(line.type)) && <button type="button" className="secondary" disabled={drawing !== null} onClick={() => void drawAll()}><Route size={16} aria-hidden="true" />{drawing ?? t('Draw all bus paths')}</button>}
+          <button type="button" className="secondary" onClick={() => setImporting(true)}><FileUp size={16} aria-hidden="true" />{t('Add from Excel timetable')}</button>
+          <button type="button" className="primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />{t('Add a new line')}</button>
+        </div>
+      </div>
+      {importing && <TimetableImportDialog api={api} feedId={feedId} onClose={() => setImporting(false)} onUnauthorized={onUnauthorized} onImported={() => { setImporting(false); changed() }} />}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <TransitBrowser list={list} selected={selected} back={t('Back to lines')} onBack={() => setSelected(null)}>
+        {selected
+          ? <LinePage key={selected} api={api} feedId={feedId} routeId={selected} active={active} onTrips={onTrips} onChanged={changed} onRemoved={() => { setSelected(null); changed() }} onUnauthorized={onUnauthorized} />
+          : lines && <LineSummary lines={shown} onSelect={setSelected} />}
+      </TransitBrowser>
+    </section>
   )
 }
 
 const directionName = (direction: AdminDirection) =>
-  direction.ring ? t('Circular · Start: {v0}', { v0: direction.stops[0]?.name }) : `${direction.stops[0]?.name} → ${direction.stops[direction.stops.length - 1]?.name}`
+  direction.stops.length === 0 ? direction.headsign || t('Direction') : direction.ring ? t('Circular · Start: {v0}', { v0: direction.stops[0]?.name }) : `${direction.stops[0]?.name} → ${direction.stops[direction.stops.length - 1]?.name}`
 
 type Editing =
   | { kind: 'name' }
@@ -172,11 +183,11 @@ type Editing =
   | { kind: 'new-days'; direction: AdminDirection }
   | { kind: 'stops'; direction: AdminDirection }
 
-function LinePage({ api, feedId, routeId, onChanged, onRemoved, onUnauthorized }: { api: AdminApi; feedId: string; routeId: string; onChanged: () => void; onRemoved: () => void; onUnauthorized: () => void }) {
+function LinePage({ api, feedId, routeId, active, onTrips, onChanged, onRemoved, onUnauthorized }: LineNavigation & { api: AdminApi; feedId: string; routeId: string; onChanged: () => void; onRemoved: () => void; onUnauthorized: () => void }) {
   const [line, setLine] = useState<AdminLineDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [showingTrips, setShowingTrips] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [directionIndex, setDirectionIndex] = useState(0)
   const [drawing, setDrawing] = useState(false)
@@ -184,25 +195,30 @@ function LinePage({ api, feedId, routeId, onChanged, onRemoved, onUnauthorized }
   const { confirm, dialog } = useConfirm()
 
   useEffect(() => {
+    if (!active) return
     let current = true
     api.line(feedId, routeId).then(
       (loaded) => {
-        if (current) setLine(loaded)
+        if (!current) return
+        setLoadError(null)
+        setLine(loaded)
       },
       (failure) => {
         if (!current) return
         if (failure instanceof UnauthorizedError) onUnauthorized()
-        else setError(failureText(failure))
+        else setLoadError(failureText(failure))
       },
     )
     return () => {
       current = false
     }
-  }, [api, feedId, routeId, reload, onUnauthorized])
+  }, [active, api, feedId, routeId, reload, onUnauthorized])
 
-  if (!line) return error ? <p role="alert" className="form-error">{error}</p> : <p role="status" className="muted">{t('Reading the line…')}</p>
+  if (loadError) return <LoadError message={loadError} retry={() => { setLoadError(null); setReload(count => count + 1) }} />
+  if (!line) return <p role="status" className="muted">{t('Reading the line…')}</p>
 
-  const direction = line.directions[Math.min(directionIndex, line.directions.length - 1)]
+  const currentDirection = Math.min(directionIndex, line.directions.length - 1)
+  const direction = line.directions[currentDirection]
 
   function saved() {
     setEditing(null)
@@ -230,72 +246,12 @@ function LinePage({ api, feedId, routeId, onChanged, onRemoved, onUnauthorized }
       {editing?.kind === 'new-days' && <ScheduleForm api={api} feedId={feedId} routeId={routeId} direction={editing.direction} onClose={() => setEditing(null)} onSaved={saved} onUnauthorized={onUnauthorized} />}
       {editing?.kind === 'stops' && <StopsForm api={api} feedId={feedId} routeId={routeId} direction={editing.direction} onClose={() => setEditing(null)} onSaved={saved} onUnauthorized={onUnauthorized} />}
 
-      <div className="line-head">
+      <div className="line-head record-card">
         <h3><LineBadge line={line.line} />{line.line.longName || (!line.line.shortName && t('Unnamed line'))}</h3>
-        <div className="card-actions">
-          <button type="button" className="ghost" onClick={() => setEditing({ kind: 'name' })}><Pencil size={16} aria-hidden="true" />{t('Rename')}</button>
-          <button type="button" className="ghost danger" onClick={() => void remove()}><Trash2 size={16} aria-hidden="true" />{t('Remove')}</button>
-        </div>
+        <button type="button" className="primary" onClick={() => onTrips(line.line)}>
+          <Clock3 size={16} aria-hidden="true" />{t('View trips')} ({line.line.tripCount.toLocaleString(locale())})
+        </button>
       </div>
-
-      {line.line.type === '4' && (
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={line.line.carriesCars}
-            onChange={(event) => {
-              const carries = event.target.checked
-              api.setCarriesCars(feedId, routeId, carries).then(saved, (failure) => {
-                if (failure instanceof UnauthorizedError) onUnauthorized()
-                else setError(failureText(failure))
-              })
-            }}
-          />
-          <span>{t('Car ferry: also takes cars')}</span>
-        </label>
-      )}
-
-      <label className="check-row">
-        <input
-          type="checkbox"
-          checked={line.line.approximate}
-          onChange={(event) => {
-            api.setApproximate(feedId, routeId, event.target.checked).then(saved, (failure) => {
-              if (failure instanceof UnauthorizedError) onUnauthorized()
-              else setError(failureText(failure))
-            })
-          }}
-        />
-        <span>{t('Approximate times: no fixed timetable, like a minibus; a frequency is enough')}</span>
-      </label>
-
-      {['3', '11'].includes(String(line.line.type)) && line.directions.length > 0 && (
-        <div>
-          <button
-            type="button"
-            className="secondary"
-            disabled={drawing}
-            onClick={() => {
-              setDrawing(true)
-              setError(null)
-              setDrawn(false)
-              api.drawShape(feedId, routeId).then(
-                () => {
-                  setDrawn(true)
-                  saved()
-                },
-                (failure) => {
-                  if (failure instanceof UnauthorizedError) onUnauthorized()
-                  else setError(failureText(failure))
-                },
-              ).finally(() => setDrawing(false))
-            }}
-          >
-            <Route size={16} aria-hidden="true" />{drawing ? t('Following the roads…') : t('Fit the path to the roads')}
-          </button>
-          {drawn && <span role="status" className="muted"> {t('Path saved. Publish to reach riders.')}</span>}
-        </div>
-      )}
 
       {line.directions.length === 0 && <p className="muted stop-placeholder">{t('This line has no trips.')}</p>}
       {error && <p role="alert" className="form-error">{error}</p>}
@@ -303,7 +259,7 @@ function LinePage({ api, feedId, routeId, onChanged, onRemoved, onUnauthorized }
       {line.directions.length > 1 && (
         <div className="segments" role="group" aria-label={t('Direction')}>
           {line.directions.map((item, index) => (
-            <button key={item.templateTripId} type="button" className={`segment ${index === directionIndex ? 'selected' : ''}`} aria-pressed={index === directionIndex} onClick={() => setDirectionIndex(index)}>
+            <button key={item.templateTripId} type="button" className={`segment ${index === currentDirection ? 'selected' : ''}`} aria-pressed={index === currentDirection} onClick={() => setDirectionIndex(index)}>
               {directionName(item)}
             </button>
           ))}
@@ -313,7 +269,10 @@ function LinePage({ api, feedId, routeId, onChanged, onRemoved, onUnauthorized }
       {direction && (
         <section className="editor-card direction">
           {line.directions.length === 1 && <h4 className="direction-title">{directionName(direction)}</h4>}
-          <h4 className="section-label">{t('Operating hours')}</h4>
+          <div className="schedule-heading">
+            <h4><Clock3 size={17} aria-hidden="true" />{t('Operating hours')}</h4>
+            <button type="button" className="ghost" onClick={() => setEditing({ kind: 'new-days', direction })}><Plus size={16} aria-hidden="true" />{t('Add other days')}</button>
+          </div>
           <ul className="schedule-list">
             {direction.schedules.map((schedule) => (
               <li key={schedule.serviceId}>
@@ -322,24 +281,88 @@ function LinePage({ api, feedId, routeId, onChanged, onRemoved, onUnauthorized }
                   <ServiceEnd feedId={feedId} end={schedule.endDate} />
                 </div>
                 <div className="schedule-runs">
-                  {runLines(schedule.runs).map((text) => <span key={text}>{text}</span>)}
+                  {runLines(schedule.runs).map((text, index) => <span key={index}>{text}</span>)}
                 </div>
                 <button type="button" className="ghost" aria-label={t('Change {v0} times', { v0: schedule.days ? dayLabel(schedule.days) : t('Special days') })} onClick={() => setEditing({ kind: 'schedule', direction, schedule })}>{t('Change')}</button>
               </li>
             ))}
           </ul>
-          <div><button type="button" className="secondary" onClick={() => setEditing({ kind: 'new-days', direction })}><Plus size={16} aria-hidden="true" />{t('Add other days')}</button></div>
-          <details className="stops-details">
-            <summary>{t('{v0} stop|{v0} stops', { v0: direction.ring ? direction.stops.length - 1 : direction.stops.length })}</summary>
-            <ol>{direction.stops.map((stop, index) => <li key={`${stop.id}-${index}`}>{stop.name}{stop.code ? <span className="muted">{t('· Sign no. {code}', { code: stop.code })}</span> : null}</li>)}</ol>
-            <button type="button" className="secondary" onClick={() => setEditing({ kind: 'stops', direction })}><ListOrdered size={16} aria-hidden="true" />{t('Change stops')}</button>
-          </details>
         </section>
       )}
+      {direction && (
+        <details className="record-card stops-details">
+          <summary><ListOrdered size={17} aria-hidden="true" />{t('{v0} stop|{v0} stops', { v0: direction.ring ? direction.stops.length - 1 : direction.stops.length })}</summary>
+          <ol>{direction.stops.map((stop, index) => <li key={`${stop.id}-${index}`}>{stop.name}{stop.code ? <span className="muted">{t('· Sign no. {code}', { code: stop.code })}</span> : null}</li>)}</ol>
+          <button type="button" className="secondary" onClick={() => setEditing({ kind: 'stops', direction })}><ListOrdered size={16} aria-hidden="true" />{t('Change stops')}</button>
+        </details>
+      )}
 
-      <details className="trips-details" open={showingTrips} onToggle={(event) => setShowingTrips(event.currentTarget.open)}>
-        <summary>{t('See trips one by one and correct their times')}</summary>
-        {showingTrips && <TripsEditor api={api} feedId={feedId} routeId={routeId} onlyProblems={false} onOnlyProblemsChange={() => {}} onChanged={() => { setReload((count) => count + 1); onChanged() }} onUnauthorized={onUnauthorized} />}
+      <details className="record-card line-settings">
+        <summary><Settings2 size={16} aria-hidden="true" />{t('Line settings')}</summary>
+        <div className="editor-list">
+          <div className="card-actions">
+            <button type="button" className="ghost" onClick={() => setEditing({ kind: 'name' })}><Pencil size={16} aria-hidden="true" />{t('Rename')}</button>
+            <button type="button" className="ghost danger" onClick={() => void remove()}><Trash2 size={16} aria-hidden="true" />{t('Remove')}</button>
+          </div>
+          {line.line.type === '4' && (
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={line.line.carriesCars}
+                onChange={(event) => {
+                  const carries = event.target.checked
+                  api.setCarriesCars(feedId, routeId, carries).then(saved, (failure) => {
+                    if (failure instanceof UnauthorizedError) onUnauthorized()
+                    else setError(failureText(failure))
+                  })
+                }}
+              />
+              <span>{t('Car ferry: also takes cars')}</span>
+            </label>
+          )}
+
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={line.line.approximate}
+              onChange={(event) => {
+                api.setApproximate(feedId, routeId, event.target.checked).then(saved, (failure) => {
+                  if (failure instanceof UnauthorizedError) onUnauthorized()
+                  else setError(failureText(failure))
+                })
+              }}
+            />
+            <span>{t('Approximate times: no fixed timetable, like a minibus; a frequency is enough')}</span>
+          </label>
+
+          {['3', '11'].includes(String(line.line.type)) && line.directions.length > 0 && (
+            <div>
+              <button
+                type="button"
+                className="secondary"
+                disabled={drawing}
+                onClick={() => {
+                  setDrawing(true)
+                  setError(null)
+                  setDrawn(false)
+                  api.drawShape(feedId, routeId).then(
+                    () => {
+                      setDrawn(true)
+                      saved()
+                    },
+                    (failure) => {
+                      if (failure instanceof UnauthorizedError) onUnauthorized()
+                      else setError(failureText(failure))
+                    },
+                  ).finally(() => setDrawing(false))
+                }}
+              >
+                <Route size={16} aria-hidden="true" />{drawing ? t('Following the roads…') : t('Fit the path to the roads')}
+              </button>
+              {drawn && <span role="status" className="muted"> {t('Path saved. Publish to reach riders.')}</span>}
+            </div>
+          )}
+        </div>
       </details>
     </div>
   )
@@ -359,28 +382,35 @@ function ServiceEnd({ end, feedId }: { end: string | null; feedId: string }) {
 function NameForm({ api, feedId, line, onClose, onSaved, onUnauthorized }: { api: AdminApi; feedId: string; line: AdminLine; onClose: () => void; onSaved: () => void; onUnauthorized: () => void }) {
   const [shortName, setShortName] = useState(line.shortName ?? '')
   const [longName, setLongName] = useState(line.longName ?? '')
+  const dirty = shortName !== (line.shortName ?? '') || longName !== (line.longName ?? '')
+  const { close, dialog } = useFormClose(dirty, onClose)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    setBusy(true)
     try {
       await api.saveRoute(feedId, line.id, { shortName, longName })
       onSaved()
     } catch (failure) {
       if (failure instanceof UnauthorizedError) onUnauthorized()
       else setError(failureText(failure))
+    } finally {
+      setBusy(false)
     }
   }
 
   return (
-    <Modal title={t('Line name')} onClose={onClose}>
+    <Modal title={t('Line name')} onClose={close}>
+      {dialog}
       <form onSubmit={submit}>
         <label className="field"><span>{t('Number')}</span><input value={shortName} maxLength={200} onChange={(event) => setShortName(event.target.value)} /></label>
         <label className="field"><span>{t('Name')}</span><input value={longName} maxLength={200} onChange={(event) => setLongName(event.target.value)} /></label>
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="modal-actions">
-          <button type="button" className="secondary" onClick={onClose}>{t('Cancel')}</button>
-          <button type="submit" className="primary">{t('Save')}</button>
+          <button type="button" className="secondary" onClick={close}>{t('Cancel')}</button>
+          <button type="submit" className="primary" disabled={busy || !dirty}>{busy ? t('Saving…') : t('Save')}</button>
         </div>
       </form>
     </Modal>
@@ -393,6 +423,12 @@ function ScheduleForm({ api, feedId, routeId, direction, schedule, onClose, onSa
     ? schedule.runs.map((run) => ({ from: run.from, to: run.to, every: run.every === null ? '' : String(run.every) }))
     : [{ from: '06:00', to: '23:00', every: '15' }])
   const [draft, setDraft] = useState<ScheduleDraft>(() => newDraft(0, NO_DAYS))
+  const [initial] = useState({ bands, draft })
+  const dirty = bands.length !== initial.bands.length || bands.some((band, i) => {
+    const original = initial.bands[i]
+    return band.from !== original.from || band.to !== original.to || band.every !== original.every
+  }) || draft.start !== initial.draft.start || draft.end !== initial.draft.end || draft.days.some((day, i) => day !== initial.draft.days[i])
+  const { close, dialog } = useFormClose(dirty, onClose)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -414,7 +450,8 @@ function ScheduleForm({ api, feedId, routeId, direction, schedule, onClose, onSa
   }
 
   return (
-    <Modal title={schedule ? t('{v0} times', { v0: schedule.days ? dayLabel(schedule.days) : t('Special days') }) : t('Add other days')} onClose={onClose}>
+    <Modal title={schedule ? t('{v0} times', { v0: schedule.days ? dayLabel(schedule.days) : t('Special days') }) : t('Add other days')} onClose={close}>
+      {dialog}
       <form onSubmit={submit}>
         <p className="muted">{directionName(direction)}</p>
         {!schedule && <DayFields draft={draft} taken={takenDays(draft, direction.schedules.map((item) => ({ days: item.days, start: toDateInput(item.startDate ?? ''), end: toDateInput(item.endDate ?? '') })))} onChange={setDraft} />}
@@ -423,7 +460,7 @@ function ScheduleForm({ api, feedId, routeId, direction, schedule, onClose, onSa
         {schedule && <p className="muted">{t('Trips in time ranges you did not change stay as they are.')}</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="modal-actions">
-          <button type="button" className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button type="button" className="secondary" onClick={close}>{t('Cancel')}</button>
           <button type="submit" className="primary" disabled={busy}>{busy ? t('Saving…') : t('Save')}</button>
         </div>
       </form>
@@ -437,6 +474,9 @@ function StopsForm({ api, feedId, routeId, direction, onClose, onSaved, onUnauth
     .filter((stop) => stop.latitude !== null && stop.longitude !== null)
     .map((stop) => ({ id: stop.id, name: stop.name, latitude: stop.latitude!, longitude: stop.longitude! })))
   const [minutes, setMinutes] = useState(String(direction.schedules[0]?.minutes || 30))
+  const [initial] = useState({ stops, minutes })
+  const dirty = minutes !== initial.minutes || stops.length !== initial.stops.length || stops.some((stop, i) => stop.id !== initial.stops[i].id)
+  const { close, dialog } = useFormClose(dirty, onClose)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -456,14 +496,15 @@ function StopsForm({ api, feedId, routeId, direction, onClose, onSaved, onUnauth
   }
 
   return (
-    <Modal title={t('Change stops')} wide onClose={onClose}>
+    <Modal title={t('Change stops')} wide onClose={close}>
+      {dialog}
       <form onSubmit={submit}>
         <StopPicker api={api} feedId={feedId} stops={stops} closed={direction.ring} onChange={setStops} onUnauthorized={onUnauthorized} />
         <label className="field field-short"><span>{direction.ring ? t('Minutes for one round') : t('Minutes end to end')}</span><input value={minutes} inputMode="numeric" required onChange={(event) => setMinutes(event.target.value)} /></label>
         <p className="notice">{t('All trips in this direction keep their departure times; times at intermediate stops are recalculated from distance.')}</p>
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="modal-actions">
-          <button type="button" className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button type="button" className="secondary" onClick={close}>{t('Cancel')}</button>
           <button type="submit" className="primary" disabled={busy}>{busy ? t('Saving…') : t('Save')}</button>
         </div>
       </form>

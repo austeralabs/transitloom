@@ -16,7 +16,7 @@ export const docs: Record<Lang, DocSection[]> = {
       title: 'Başlarken',
       body: (
         <>
-          <p>Transitloom, kurumunuzun toplu taşıma verisini hazırlar, denetler ve Google Haritalar, Moovit gibi uygulamalara yayınlar. Yayındaki veri, panelin genel bakışında listelenen kurum başına sabit GTFS ve GTFS-RT adreslerinden anahtarsız sunulur; bu adresleri uygulamalara siz verirsiniz.</p>
+          <p>Transitloom, kurumunuzun toplu taşıma verisini hazırlar, denetler ve Google Haritalar, Moovit gibi uygulamalara yayınlar. Yayındaki veri, panelin <strong>Yayınlar</strong> bölümünde listelenen kurum başına sabit GTFS ve GTFS-RT adreslerinden anahtarsız sunulur; bu adresleri uygulamalara siz verirsiniz.</p>
           <p>Transitloom Ubuntu sunucunuzda çalışır. <a href="#install">Kurulum betiğini</a> çalıştırmadan önce <a href={releases}>yayımlanmış bir sürüm</a> olup olmadığını kontrol edin.</p>
         </>
       ),
@@ -74,10 +74,11 @@ export const docs: Record<Lang, DocSection[]> = {
       title: 'Veri paneli',
       body: (
         <>
-          <p>Panel <code>/panel.html</code> adresindedir; şehrin adresi de doğrudan panel girişine gider. Genel bakış, neyin yayın beklediğini ve her kurumun verisinin neye ihtiyacı olduğunu söyler. <strong>Rota önizlemesi</strong>, yayındaki veriyle rota denemenizi sağlar.</p>
+          <p>Panel <code>/panel.html</code> adresindedir; şehrin adresi de doğrudan panel girişine gider. <strong>Genel bakış</strong> ekranında kuruma göre yayın durumunu, son kontrolü ve taslakları görebilirsiniz. Bir kurumun yeni dosyası reddedildiğinde önceki verisi yayında kalabilir. Bu durumda kurum hem <strong>Sorunlu</strong> hem <strong>Yayında</strong> listesinde görünür. Telefonda menü düğmesiyle bir kurum seçin ve <strong>Veri bölümleri</strong> listesinden ilgili ekranı açın. <strong>Rota önizlemesi</strong>, yayındaki veriyle rota denemenizi sağlar.</p>
           <ul>
             <li><strong>Şehir yöneticisi</strong> bütün verileri görür ve yayınlar. <strong>Kurum editörü</strong> yalnızca kendisine verilen verileri düzeltir.</li>
             <li>Hat, durak, sefer ve takvimi panelden değiştirirsiniz. Düzeltmeler özgün dosyadan ayrı saklanır.</li>
+            <li><strong>Kontrol</strong> sekmesinde hataları ve takvim durumunu inceleyin. Önümüzdeki yedi gün içinde geçerli sefer yoksa yayın durur. <strong>Düzeltmeyi önizle</strong> ile kaç seferin ve durak saati kaydının etkileneceğini görün. Düzeltmeyi taslağa kaydettikten sonra <strong>Değişiklikleri kontrol et</strong> ile sonucu doğrulayın.</li>
             <li>Yayın önce değişenleri kontrol eder. Kontrolden geçemeyen veri eski haliyle yayında kalır ve size bildirilir, diğerlerini durdurmaz. Sorun çıkarsa önceki sürüme dönebilirsiniz.</li>
             <li>Panelde yayınlanan düzeltmeler ve otomatik onarımlar, kaynaktan yeni dosya geldiğinde üzerine yeniden uygulanır; yayınlanmamış taslak varken kaynak yenilenmez. Düzeltmeleri geri alırsanız veri olduğu gibi kaynağa döner.</li>
             <li>Beş yanlış şifre, hesabı 15 dakika kilitler. Her değişiklik kimin yaptığıyla birlikte kaydedilir.</li>
@@ -90,14 +91,17 @@ export const docs: Record<Lang, DocSection[]> = {
       title: 'Paneli kullanmak',
       body: (
         <>
-          <p>Panelde yaptığınız her değişiklik önce taslak olarak kaydedilir; yolcular yalnızca yayınlanan hali görür. Sık yapılan işler:</p>
+          <p>Hat, sefer, durak ve takvim değişiklikleri önce taslağa kaydedilir. Yolcular bunları yayınlandıktan sonra görür. Yolcu duyuruları ise anında geçerli olur.</p>
           <ul>
-            <li><strong>Süresi dolan veriyi uzatmak:</strong> kurumu seçin, <strong>Takvim</strong> sekmesinde dönemin bitiş tarihini ileri alın ve kaydedin. Bunu yalnızca saatlerin yeni dönemde de geçerli olduğunu biliyorsanız yapın.</li>
+            <li><strong>Takvim</strong> ekranında dönemi açıp etkilenen hatları inceleyin. Saatlerin geçerliliğini kurumla doğruladıktan sonra yeni bitiş tarihini girin veya 3, 6 ya da 12 ay ekleyin. Kısayollar, süresi dolmuş dönemlerde bugünü, diğerlerinde mevcut bitiş tarihini esas alır. <strong>Taslağa kaydet</strong> ile onaylayın.</li>
+            <li><strong>Özel günler ve tatiller</strong> bölümünde takvim kodunu ve tarihi seçerek o güne sefer ekleyebilir veya o günün seferlerini iptal edebilirsiniz.</li>
             <li><strong>Saatleri değiştirmek:</strong> <strong>Hatlar</strong> sekmesinde hattı seçin, günlerin yanındaki <strong>Değiştir</strong> ile ilk ve son seferi ve sıklığı yazın.</li>
+            <li><strong>Seferler</strong> sekmesinde hat adı, yön veya sefer koduyla arama yapın. Tek bir hattı incelemek için <strong>Hatlar</strong> ekranında <strong>Seferleri gör</strong> düğmesini kullanın. <strong>Saat sorunu</strong> filtresiyle ilgili seferi seçin, <strong>Soruna git</strong> ile hatalı durağa geçin ve saatleri düzelttikten sonra kaydedin.</li>
             <li><strong>Yeni hat eklemek:</strong> <strong>Yeni hat ekle</strong> ile adı, durakları, uçtan uca süreyi, günleri ve saatleri girin; seferler sizin yerinize oluşturulur.</li>
-            <li><strong>Durak düzeltmek:</strong> <strong>Duraklar</strong> sekmesinde durağı arayın, adını düzeltin ya da haritada yerini sürükleyin.</li>
-            <li><strong>Neyin beklediğini görmek:</strong> <strong>Geçmiş</strong> sekmesi yayından sonraki değişiklikleri “Taslakta” diye işaretler.</li>
-            <li><strong>Yayınlamak:</strong> şehir yöneticisi sağ üstteki <strong>Değişiklikleri yayınla</strong> düğmesine basar. Veri önce kontrol edilir; sorunlu veri eski haliyle yayında kalır.</li>
+            <li><strong>Duraklar</strong> ekranında durağı listeden veya haritadan seçin. Harita, açık sayfada konumu bilinen durakları gösterir. İşareti sürükleyin, haritaya dokunun veya koordinatları girin. Ardından <strong>Taslağa kaydet</strong> düğmesine basın.</li>
+            <li>Lisanslı kurulumlarda <strong>Geçmiş</strong> ekranında kurumun son 200 işlemi içinde arama yapabilirsiniz. Bekleyen düzenlemeleri görmek için <strong>Taslakta</strong> filtresini kullanın. Duyuruları ve bağlantı işlemlerini <strong>Canlı veri</strong> filtresinde bulabilirsiniz.</li>
+            <li><strong>Yayınlar</strong> ekranında bir kurum seçerek kontrol sonuçlarını açın. Şehir yöneticisi <strong>İlk yayını incele</strong> veya <strong>Değişiklikleri yayınla</strong> ile yolculara etkisini inceleyip yayını onaylayabilir. Yayınlanan kurumların GTFS ve varsa GTFS-RT adreslerini kopyalamak için paneli şehrin alan adından açın.</li>
+            <li>Şehir yöneticisi <strong>Ayarlar</strong> ekranından şifresini değiştirebilir, kullanıcı erişimlerini ve güncellemeleri yönetebilir. Kendi sunucunuzda alan adı, HTTPS sertifikası ve lisans işlemlerine de buradan ulaşabilirsiniz.</li>
           </ul>
         </>
       ),
@@ -107,7 +111,8 @@ export const docs: Record<Lang, DocSection[]> = {
       title: 'Canlı veri',
       body: (
         <>
-          <p>Kurumun <strong>Canlı veri</strong> sekmesi üç farklı canlı veri akışını tek başına veya bir arada çalıştırır:</p>
+          <p><strong>Canlı veri</strong> ekranındaki <strong>Filo özeti</strong>, son beş dakikada GPS köprüsüne konum gönderen araçları ve kaçının tarifedeki bir seferle eşleştiğini gösterir. Ekran açık ve görünürken özet ve duyurular 30 saniyede bir yenilenir. Son güncelleme saati panelin veriyi okuduğu zamandır.</p>
+          <p>GPS ve harici GTFS-RT ayarlarını <strong>Veri bağlantıları</strong> bölümünden açabilirsiniz.</p>
           <ul>
             <li><strong>Yolcu duyuruları:</strong> gecikme, güzergâh değişikliği veya durdurulan seferler için tüm kuruma, belirli bir hatta ya da durağa duyuru yazın. Duyuru rota motoru yeniden kurulmadan hemen rota sonuçlarında ve kurumun açık GTFS-RT adresinde görünür.</li>
             <li><strong>Araç GPS köprüsü:</strong> hazır GTFS-RT sunucusu olmayan kurumlar, Canlı veri sekmesinde oluşturulan araç anahtarıyla (<code>X-Vehicle-Key</code> başlığı) <code>POST /v1/realtime/&lt;veri-no&gt;/vehicles</code> adresine ham araç konumlarını (<code>id</code>, <code>latitude</code>, <code>longitude</code>, isteğe bağlı <code>line</code> veya <code>tripId</code>) gönderebilir. Transitloom aracı yayındaki aktif seferle eşleştirir, durak gecikmesini hesaplar ve GTFS-RT 2.0 <code>VehiclePosition</code> + <code>TripUpdate</code> üretir. Şehir API anahtarı burada kabul edilmez; araç anahtarını yalnızca kurumun cihazlarına verin.</li>
@@ -266,7 +271,7 @@ chmod 700 backup.sh restore.sh
       title: 'Getting started',
       body: (
         <>
-          <p>Transitloom prepares and checks your agency’s transit data and publishes it to apps such as Google Maps and Moovit. Published data is served without a key from fixed GTFS and GTFS-RT addresses, one set per agency, listed on the panel’s overview; you give these addresses to the apps.</p>
+          <p>Transitloom prepares and checks your agency’s transit data and publishes it to apps such as Google Maps and Moovit. Published data is served without a key from fixed GTFS and GTFS-RT addresses, one set per agency, listed under <strong>Publications</strong> in the panel; you give these addresses to the apps.</p>
           <p>Transitloom runs on your Ubuntu server. Before running the <a href="#install">installer</a>, check that a <a href={releases}>release</a> is available.</p>
         </>
       ),
@@ -324,10 +329,11 @@ chmod 700 backup.sh restore.sh
       title: 'Data panel',
       body: (
         <>
-          <p>The panel is at <code>/panel.html</code>; the city’s address leads straight to its sign-in. Its overview says what is waiting to be published and what each agency’s data needs. <strong>Route preview</strong> lets you try routes on the published data.</p>
+          <p>The panel is at <code>/panel.html</code>; the city’s address leads straight to its sign-in. <strong>Overview</strong> shows each agency’s publication status, latest check and pending drafts. An agency whose latest file failed a check can appear under both <strong>Problems</strong> and <strong>Published now</strong> while its previous version is still live. On a phone, open the menu, pick an agency and use <strong>Data sections</strong> to switch views. <strong>Route preview</strong> lets you try routes on the published data.</p>
           <ul>
             <li>A <strong>city administrator</strong> sees all data and publishes. An <strong>agency editor</strong> corrects only the data they are given.</li>
             <li>You change lines, stops, trips and the calendar in the panel. Corrections are stored apart from the original file.</li>
+            <li>Open <strong>Checks</strong> to review errors and the calendar. Publishing requires service in the next seven days. Choose <strong>Preview repair</strong> to see how many trips and stop time records will change. Save the repair to the draft and select <strong>Check the changes</strong> to verify the result.</li>
             <li>Publishing checks what changed first. Data that fails stays as published and is reported, without holding up the rest. If something goes wrong, you can return to the previous version.</li>
             <li>Published corrections and automatic repairs in the panel are re-applied onto new files fetched from the source; while a feed has an unpublished draft, its source refresh waits. Undoing the corrections returns it to the source as it is.</li>
             <li>Five wrong passwords lock an account for 15 minutes. Every change is recorded with who made it.</li>
@@ -340,14 +346,17 @@ chmod 700 backup.sh restore.sh
       title: 'Using the panel',
       body: (
         <>
-          <p>Every change you make in the panel is first saved as a draft; riders only see what is published. Common tasks:</p>
+          <p>Line, trip, stop and calendar changes are saved to the draft. Riders see those changes after publication. Passenger alerts take effect immediately.</p>
           <ul>
-            <li><strong>Extending expiring data:</strong> choose the agency, move the period’s end date forward on the <strong>Calendar</strong> tab and save. Do this only if you know the times still hold in the new period.</li>
+            <li>Open a period in <strong>Calendar</strong> and check the affected lines. Once the agency confirms the timetable is still valid, enter an end date or add 3, 6 or 12 months. The shortcuts count from today for expired periods and from the current end date for other periods. Select <strong>Save to draft</strong>.</li>
+            <li>In <strong>Special days and holidays</strong>, choose a calendar ID and date to add or cancel service for that day.</li>
             <li><strong>Changing times:</strong> choose the line on the <strong>Lines</strong> tab, then use <strong>Change</strong> next to its days to enter the first and last trip and the frequency.</li>
+            <li>On the <strong>Trips</strong> tab, search by line, direction or trip code. To limit results to a single line, select <strong>View trips</strong> from <strong>Lines</strong>. Filter by <strong>Time problems</strong>, select a trip and use <strong>Go to problem</strong> to reach the affected stop. Correct the times and save.</li>
             <li><strong>Adding a line:</strong> use <strong>Add a new line</strong> to enter its name, stops, end-to-end time, days and times; the trips are made for you.</li>
-            <li><strong>Correcting a stop:</strong> search for it on the <strong>Stops</strong> tab, fix its name or drag it on the map.</li>
-            <li><strong>Seeing what is waiting:</strong> the <strong>History</strong> tab marks the changes since the last publish as “In draft”.</li>
-            <li><strong>Publishing:</strong> the city administrator presses <strong>Publish changes</strong> at the top right. The data is checked first; data with problems stays as it was published.</li>
+            <li>In <strong>Stops</strong>, select a stop from the list or map. The map shows stops with known locations on the current page. Drag the marker, tap the map or enter coordinates, then select <strong>Save to draft</strong>.</li>
+            <li>On licensed installations, <strong>History</strong> lets you search the agency’s 200 most recent events. Use <strong>In draft</strong> for pending edits or <strong>Live data</strong> for alerts and connection changes.</li>
+            <li>In <strong>Publications</strong>, select an agency to see its checks. The city administrator can select <strong>Review first publication</strong> or <strong>Publish the changes</strong> to review the impact on riders and confirm. Open the panel on the city domain to copy GTFS and available GTFS-RT addresses for published agencies.</li>
+            <li>City administrators can change their password and manage users and updates in <strong>Settings</strong>. Self-hosted installations also have domain, HTTPS certificate and license settings.</li>
           </ul>
         </>
       ),
@@ -357,7 +366,8 @@ chmod 700 backup.sh restore.sh
       title: 'Live data',
       body: (
         <>
-          <p>An agency’s <strong>Live data</strong> tab supports three ways to publish real-time updates, used alone or together:</p>
+          <p>In <strong>Live data</strong>, the <strong>Fleet overview</strong> shows how many vehicles sent positions to the GPS bridge in the last five minutes and how many matched scheduled trips. The overview and alerts refresh every 30 seconds while visible. The update time shows when the panel last read the data.</p>
+          <p>Open <strong>Data connections</strong> to configure GPS and external GTFS-RT.</p>
           <ul>
             <li><strong>Passenger alerts:</strong> post an immediate notice for delays, detours or suspended service on the whole agency, a line or a stop. Riders see it right away in route results and on the agency’s public GTFS-RT address without rebuilding the routing engine.</li>
             <li><strong>Vehicle GPS bridge:</strong> agencies without a GTFS-RT server can send raw vehicle positions (<code>id</code>, <code>latitude</code>, <code>longitude</code>, optional <code>line</code> or <code>tripId</code>) to <code>POST /v1/realtime/&lt;feed-id&gt;/vehicles</code> with the vehicle key created on the Live data tab, in the <code>X-Vehicle-Key</code> header. Transitloom matches vehicles to active scheduled trips, estimates stop delays and serves GTFS-RT 2.0 <code>VehiclePosition</code> and <code>TripUpdate</code> entities. The city’s API key is not accepted here; give the vehicle key only to the agency’s devices.</li>

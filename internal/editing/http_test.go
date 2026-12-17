@@ -536,3 +536,69 @@ func TestNaturalCompareOrdersLineNumbers(t *testing.T) {
 		t.Errorf("sorted = %v, want %v", names, want)
 	}
 }
+
+func TestRepairPreviewCountsTripsSeparatelyWithoutSaving(t *testing.T) {
+	h := newHarness(t)
+	h.feeds.upstream[h.feedA] = gtfsZip(t, map[string]string{
+		FileTrips: "route_id,service_id,trip_id\nR,WK,T\nR,WK,SHORT\n",
+		FileStopTimes: "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" +
+			"T,08:00:00,08:00:00,S1,1\nT,07:40:00,07:40:00,S2,2\nT,07:50:00,07:50:00,S3,3\n" +
+			"SHORT,09:00:00,09:00:00,S1,1\nORPHAN,10:00:00,10:00:00,S2,1\n",
+	})
+	path := "/admin/v1/feeds/" + h.feedA
+	for _, kind := range []string{"fixStopTimes", "removeBrokenTrips"} {
+		var impact struct{ Trips, StopTimes int }
+		decode(t, h.serve(h.usr, http.MethodGet, path+"/repairs/preview?kind="+kind, nil), http.StatusOK, &impact)
+		if impact.Trips != 1 || impact.StopTimes != 2 {
+			t.Fatalf("%s: got %+v, want one trip and two stop times", kind, impact)
+		}
+	}
+	var detail adminFeedDetail
+	decode(t, h.serve(h.usr, http.MethodGet, path, nil), http.StatusOK, &detail)
+	if detail.Feed.Unpublished || detail.EditCount != 0 || detail.RemovesBrokenTrips || detail.FixesStopTimes {
+		t.Fatal("preview changed the draft")
+	}
+	decode(t, h.serve(h.usr, http.MethodGet, "/admin/v1/feeds/"+h.feedB+"/repairs/preview?kind=fixStopTimes", nil), http.StatusNotFound, nil)
+	decode(t, h.serve(h.admin, http.MethodGet, path+"/repairs/preview?kind=unknown", nil), http.StatusBadRequest, nil)
+	// With both trips already removed in the draft, only the orphan stop time remains to exclude.
+	for _, id := range []string{"T", "SHORT"} {
+		if err := h.m.SetTripRemoved(context.Background(), h.feedA, id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for kind, want := range map[string]int{"fixStopTimes": 0, "removeBrokenTrips": 1} {
+		var impact struct{ Trips, StopTimes int }
+		decode(t, h.serve(h.usr, http.MethodGet, path+"/repairs/preview?kind="+kind, nil), http.StatusOK, &impact)
+		if impact.Trips != 0 || impact.StopTimes != want {
+			t.Fatalf("%s after draft removals: got %+v, want no trips and %d stop times", kind, impact, want)
+		}
+	}
+	h.feeds.upstream[h.feedA] = ""
+	decode(t, h.serve(h.admin, http.MethodGet, path+"/repairs/preview?kind=fixStopTimes", nil), http.StatusConflict, nil)
+}
+
+func TestTripProblemCountFollowsLineAndSearch(t *testing.T) {
+	h := newHarness(t)
+	h.feeds.upstream[h.feedA] = gtfsZip(t, map[string]string{
+		"routes.txt": "route_id,route_short_name,route_long_name,route_type\nA,1,Konak,0\nB,2,Metro,1\n",
+		FileTrips:    "route_id,service_id,trip_id\nA,WK,T1\nA,WK,T2\nB,WK,T3\n",
+		FileStopTimes: "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" +
+			"T1,08:00:00,07:50:00,S,1\nT2,08:00:00,08:00:00,S,1\nT3,08:00:00,07:45:00,S,1\n",
+	})
+	for _, tc := range []struct {
+		query           string
+		total, problems int
+	}{
+		{"", 3, 2},
+		{"routeId=A", 2, 1},
+		{"routeId=A&problems=true", 1, 1},
+		{"routeId=A&q=T2", 1, 0},
+		{"q=T2&problems=true", 0, 0},
+	} {
+		var result adminTripsPage
+		decode(t, h.serve(h.usr, http.MethodGet, "/admin/v1/feeds/"+h.feedA+"/trips?"+tc.query, nil), http.StatusOK, &result)
+		if result.Total != tc.total || result.ProblemTrips != tc.problems {
+			t.Errorf("%s: total %d, problems %d, want %d and %d", tc.query, result.Total, result.ProblemTrips, tc.total, tc.problems)
+		}
+	}
+}

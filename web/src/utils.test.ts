@@ -143,9 +143,23 @@ describe('feedHealth', () => {
     expect(feedHealth({ status: null, serviceEnd: null, errors: 0, unpublished: true }, today).label).toBe('Taslak')
   })
 
-  it('puts an ended period first, whatever the check said', () => {
-    expect(feedHealth({ status: 'rejected', serviceEnd: '2025-01-01', errors: 60 }, today).label).toBe('Süresi doldu')
-    expect(feedHealth({ status: 'accepted', serviceEnd: '2026-11-02', errors: 0 }, today).tone).toBe('bad')
+  it('shows both expiry and blocking errors and opens the findings', () => {
+    const health = feedHealth({ status: 'rejected', serviceEnd: '2025-01-01', errors: 60 }, today)
+    expect(health.label).toContain('Süresi doldu')
+    expect(health.hint).toContain('60 hata')
+    expect(health.hint).toContain('2025')
+    expect(health.action?.tab).toBe('status')
+  })
+
+  it('opens checks for a rejected calendar with no record errors', () => {
+    const health = feedHealth({ status: 'rejected', rejectionCode: 'validation_failed', serviceEnd: '2027-01-01', errors: 0 }, today)
+    expect(health.action?.tab).toBe('status')
+  })
+
+  it('opens the calendar when only the dates need attention', () => {
+    const health = feedHealth({ status: 'accepted', serviceEnd: '2026-11-02', errors: 0 }, today)
+    expect(health.tone).toBe('bad')
+    expect(health.action?.tab).toBe('dates')
   })
 })
 

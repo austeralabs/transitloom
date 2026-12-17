@@ -42,7 +42,7 @@ func (f *fakeCities) SetHost(_ context.Context, id, host string) error {
 func (f *fakeCities) ByID(_ context.Context, id string) (*cities.City, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return &cities.City{ID: id, SiteHost: f.hosts[id]}, nil
+	return &cities.City{ID: id, Name: "İzmir", SiteHost: f.hosts[id]}, nil
 }
 
 // newModule gives a fresh database and a module whose domain checks never touch the network.

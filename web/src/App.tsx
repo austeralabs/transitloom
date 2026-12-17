@@ -20,7 +20,7 @@ function errorMessage(error: unknown) {
 
 const MAP_POINT_LABEL = msg('Point chosen on the map')
 
-export function App() {
+export function App({ noPublication = false }: { noPublication?: boolean }) {
   useLang()
   const [info, setInfo] = useState<Info | null>(null)
   const [infoError, setInfoError] = useState<string | null>(null)
@@ -37,9 +37,15 @@ export function App() {
   const [selected, setSelected] = useState(0)
   const [retry, setRetry] = useState(0)
 
+  const [infoAttempt, setInfoAttempt] = useState(0)
   useEffect(() => {
-    fetchInfo().then(setInfo, (error) => setInfoError(errorMessage(error)))
-  }, [])
+    let current = true
+    fetchInfo().then(
+      value => { if (current) setInfo(value) },
+      error => { if (current) setInfoError(errorMessage(error)) },
+    )
+    return () => { current = false }
+  }, [infoAttempt])
 
   const modes = useMemo(() => info?.availableModes.filter((mode) => !disabledModes.includes(mode)) ?? [], [info, disabledModes])
 
@@ -129,6 +135,10 @@ export function App() {
         <Logo size={40} />
         <h1>Transitloom</h1>
         <p role="alert">{infoError}</p>
+        {noPublication && (
+          <p>{t('Route preview needs published data.')} <a href="#publishing">{t('Publications')}</a></p>
+        )}
+        <button type="button" className="secondary" onClick={() => { setInfoError(null); setInfoAttempt(count => count + 1) }}>{t('Try again')}</button>
         {window.location.hash === '#preview' && <a href="#">{t('Back to the panel')}</a>}
       </main>
     )
@@ -140,6 +150,7 @@ export function App() {
         <Logo size={40} />
         <h1>Transitloom</h1>
         <p role="status">{t('Loading…')}</p>
+        {window.location.hash === '#preview' && <a href="#">{t('Back to the panel')}</a>}
       </main>
     )
   }

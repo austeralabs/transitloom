@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { locale, t, msg, serverText } from '../i18n'
-import { ChevronRight, CircleCheck, LoaderCircle, Rocket, RotateCcw } from 'lucide-react'
-import { feedHealth, type FeedHealth } from '../format'
+import { Activity, Building2, CircleAlert, Database, FilePenLine, HardDrive, Plus, RadioTower, ShieldCheck, ChevronRight, LoaderCircle, Rocket } from 'lucide-react'
+import { daysUntil, feedHealth, type FeedHealth } from '../format'
 import type { AdminApi, AdminFeed, AdminHealth, PublishRequestRow } from './adminApi'
+import { Publications } from './Publications'
 import { ApprovalCard } from './enterprise/ApprovalCard'
 
 export function HealthPill({ health }: { health: FeedHealth }) {
@@ -22,6 +24,9 @@ type Props = {
   onChanged: () => void
   onUnauthorized: () => void
   onRollback: () => void
+  onAdd: () => void
+  publishingPage: boolean
+  canOpenDomain: boolean
 }
 
 const engineText = { ok: msg('Running'), failing: msg('Not responding'), unknown: msg('Not checked yet') }
@@ -33,27 +38,111 @@ function SystemStatus({ health }: { health: AdminHealth }) {
     : t('None yet')
 
   return (
-    <section className="publish-card" aria-label={t('System status')}>
-      <div>
-        <h3>{t('System status')}</h3>
-        <p className="muted">{t('Riders’ route search: {v0}', { v0: t(engineText[health.engine]) })}</p>
-        {health.liveCoverage !== null && <p className="muted">{t('Trips with live data: {liveCoverage}%', { liveCoverage: health.liveCoverage })}</p>}
-        {/* Disk and backups belong to the server, which is shown only where it is one city's install. */}
-        {health.disk && <p className="muted">{t('Last backup: {backup}', { backup })}</p>}
-        {health.disk && <p className="muted">{t('Disk: {freeGb} GB free', { freeGb: health.disk.freeGb })}</p>}
-        {health.certificate && <p className="muted">{t('Certificate: agency certificate, valid until {v0}', { v0: new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date(health.certificate.expiresAt)) })}</p>}
-      </div>
+    <section className="system-status" aria-label={t('System status')}>
+      <p className={health.engine === 'failing' ? 'form-error' : ''}><Activity size={16} aria-hidden="true" />{t('Riders’ route search: {v0}', { v0: t(engineText[health.engine]) })}</p>
+      {health.liveCoverage !== null && <p><RadioTower size={16} aria-hidden="true" />{t('Trips with live data: {liveCoverage}%', { liveCoverage: health.liveCoverage })}</p>}
+      {health.disk && <p><Database size={16} aria-hidden="true" />{t('Last backup: {backup}', { backup })}</p>}
+      {health.disk && <p><HardDrive size={16} aria-hidden="true" />{t('Disk: {freeGb} GB free', { freeGb: health.disk.freeGb })}</p>}
+      {health.certificate && <p><ShieldCheck size={16} aria-hidden="true" />{t('Certificate: agency certificate, valid until {v0}', { v0: new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date(health.certificate.expiresAt)) })}</p>}
     </section>
   )
 }
 
-/** The first thing a person sees: is everything fine, and if not, what to do next. */
-export function Overview({ api, feeds, alerts, health, isAdmin, busy, publishing, approvalReloadKey, onPublish, onApproveRequest, onChanged, onUnauthorized, onRollback }: Props) {
+const filters = { all: msg('All'), problem: msg('Problems'), published: msg('Published now') }
+const priority = { bad: 0, warning: 1, idle: 2, ok: 3 }
+
+function dateText(value: string) {
+  return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(value + 'T00:00:00'))
+}
+
+function AgencyRow({ feed, health }: { feed: AdminFeed; health: FeedHealth }) {
+  const { action, tone } = health
+  const expired = feed.serviceEnd && daysUntil(feed.serviceEnd) < 0
+  const result = feed.errors > 0
+    ? t('{count} error|{count} errors', { count: feed.errors.toLocaleString(locale()) })
+    : feed.status === 'accepted' ? t('Passed') : health.label
+
+  return (
+    <li>
+      <a className="agency-row" href={`#feed/${feed.id}${action ? `/${action.tab}` : ''}`} title={health.hint}>
+        <span className="agency-name">
+          <Building2 size={18} aria-hidden="true" />
+          <strong>{feed.name}</strong>
+          {feed.unpublished && <span className="nav-pending">{t('Draft')}</span>}
+        </span>
+        <span className={`publication-tag ${feed.published ? 'is-live' : tone === 'bad' ? 'is-blocked' : ''}`}>
+          {feed.published ? t('Published now') : t('Not published')}
+        </span>
+        <span className="agency-date">
+          <span className="visually-hidden">{t('Calendar end')} </span>
+          {feed.serviceEnd ? <time dateTime={feed.serviceEnd}>{dateText(feed.serviceEnd)}</time> : '—'}
+          {(expired || tone === 'warning') && <span className={`check-${tone}`}> · {health.label}</span>}
+        </span>
+        <span className={`agency-check check-${feed.errors || feed.status === 'rejected' ? 'bad' : feed.status === 'accepted' ? 'ok' : 'idle'}`}>
+          {result}
+        </span>
+        <span className="agency-action">{t('Review')}<ChevronRight size={16} aria-hidden="true" /></span>
+        <span className="visually-hidden">{health.hint} {action?.label}</span>
+      </a>
+    </li>
+  )
+}
+
+function AgencyList({ rows, isAdmin, onAdd }: { rows: { feed: AdminFeed; health: FeedHealth }[]; isAdmin: boolean; onAdd: () => void }) {
+  const [filter, setFilter] = useState<keyof typeof filters>('all')
+  const visible = rows.filter(({ feed, health }) => filter === 'all' || (filter === 'published' ? feed.published : health.tone === 'bad'))
+  return (
+    <section aria-labelledby="agencies-title">
+      <div className="agency-toolbar">
+        <h3 id="agencies-title">{t('Agencies')}</h3>
+        {rows.length > 0 && (
+          <div className="agency-filters" role="group" aria-label={t('Filter agencies')}>
+            {(Object.keys(filters) as (keyof typeof filters)[]).map((key) => (
+              <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{t(filters[key])}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {visible.length > 0 ? (
+        <div className="agency-list">
+          <div className="agency-columns" aria-hidden="true">
+            <span>{t('Agency')}</span><span>{t('Publishing')}</span><span>{t('Calendar end')}</span><span>{t('Data check')}</span>
+          </div>
+          <ul>
+            {visible.map(({ feed, health }) => <AgencyRow key={feed.id} feed={feed} health={health} />)}
+          </ul>
+        </div>
+      ) : (
+        <div className="agency-empty">
+          <p role="status">{rows.length === 0 ? t('No agencies yet.') : filter === 'problem' ? t('No agencies with problems.') : t('No agencies are published yet.')}</p>
+          {rows.length === 0 && isAdmin && <button type="button" className="primary" onClick={onAdd}><Plus size={16} aria-hidden="true" />{t('Add agency')}</button>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function Overview({ api, feeds, alerts, health, isAdmin, busy, publishing, approvalReloadKey, onPublish, onApproveRequest, onChanged, onUnauthorized, onRollback, onAdd, publishingPage, canOpenDomain }: Props) {
   const unpublished = feeds.filter((feed) => feed.unpublished)
+  const published = feeds.filter((feed) => feed.published)
+  const rows = feeds.map((feed) => ({ feed, health: feedHealth(feed) }))
+    .sort((a, b) => priority[a.health.tone] - priority[b.health.tone])
+  const problems = rows.filter(({ health }) => health.tone === 'bad').length
+  const latest = feeds.reduce((date, feed) => feed.checkedFor && feed.checkedFor > date ? feed.checkedFor : date, '')
+  const system = isAdmin && health && <SystemStatus health={health} />
 
   return (
     <div className="overview">
-      {isAdmin && health && <SystemStatus health={health} />}
+      <div className="overview-title">
+        <h2>{publishingPage ? t('Publishing actions') : t('Publication status')}</h2>
+        {latest && <p>{t('Last check')} · <time dateTime={latest}>{dateText(latest)}</time></p>}
+      </div>
+      <dl className="overview-metrics">
+        <div><dt><RadioTower size={18} aria-hidden="true" />{t('Published now')}</dt><dd>{published.length} <span>/ {feeds.length}</span></dd></div>
+        <div><dt><CircleAlert size={18} aria-hidden="true" />{t('Agencies with problems')}</dt><dd className={problems ? 'check-bad' : ''}>{problems}</dd></div>
+        <div><dt><FilePenLine size={18} aria-hidden="true" />{t('Drafts')}</dt><dd>{unpublished.length}</dd></div>
+      </dl>
+      {health?.engine === 'failing' && system}
       <ApprovalCard
         api={api}
         isAdmin={isAdmin}
@@ -64,65 +153,28 @@ export function Overview({ api, feeds, alerts, health, isAdmin, busy, publishing
         onChanged={onChanged}
         onUnauthorized={onUnauthorized}
       />
-      <section className={`publish-card ${unpublished.length > 0 ? 'has-changes' : ''}`} aria-label={t('Publishing')}>
-        <div>
-          <h3>{unpublished.length > 0 ? t('{length} agency has unpublished changes|{length} agencies have unpublished changes', { length: unpublished.length }) : t('No unpublished changes')}</h3>
-          <p className="muted">
-            {unpublished.length > 0
-              ? `${unpublished.map((feed) => feed.name).join(', ')}. ${isAdmin ? t('Riders will see it once published.') : t('Tell the city administrator to publish.')}`
-              : t('Every change appears here and reaches riders once published.')}
-          </p>
-        </div>
-        {isAdmin && unpublished.length > 0 && (
-          <div className="card-actions">
-            <button type="button" className="primary" disabled={busy} onClick={onPublish}>
-              {publishing ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Rocket size={16} aria-hidden="true" />}
-              {publishing ? t('Publishing…') : t('Publish the changes')}
-            </button>
+      {publishingPage ? (
+        <Publications feeds={feeds} isAdmin={isAdmin} busy={busy} publishing={publishing} onPublish={onPublish} onRollback={onRollback} canOpenDomain={canOpenDomain} />
+      ) : unpublished.length > 0 && (
+        <section className="publish-card has-changes" aria-label={t('Publishing')}>
+          <div>
+            <h3>{t('{length} agency has unpublished changes|{length} agencies have unpublished changes', { length: unpublished.length })}</h3>
+            <p className="muted">
+              {`${unpublished.map((feed) => feed.name).join(', ')}. ${isAdmin ? t('Riders will see it once published.') : t('Tell the city administrator to publish.')}`}
+            </p>
           </div>
-        )}
-        {/* Rarely needed and easy to misread, so they wait behind a summary with what each one does. */}
-        {isAdmin && (
-          <details className="more-actions">
-            <summary>{t('Other publishing actions')}</summary>
-            <div className="more-action">
-              <p className="muted">{t('If riders see an old version or a publish did not finish, this rebuilds what is published without adding any changes.')}</p>
-              <button type="button" className="secondary" disabled={busy} onClick={onPublish}><CircleCheck size={16} aria-hidden="true" />{publishing ? t('Publishing…') : t('Publish again')}</button>
+          {isAdmin && (
+            <div className="card-actions">
+              <button type="button" className="primary" disabled={busy} onClick={onPublish}>
+                {publishing ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Rocket size={16} aria-hidden="true" />}
+                {publishing ? t('Publishing…') : t('Publish the changes')}
+              </button>
             </div>
-            <div className="more-action">
-              <p className="muted">{t('If the last publish caused a problem, this takes riders back to the one before. Your changes in the panel are kept.')}</p>
-              <button type="button" className="secondary" disabled={busy} onClick={onRollback}><RotateCcw size={16} aria-hidden="true" />{t('Return to the previous version')}</button>
-            </div>
-          </details>
-        )}
-      </section>
-
-      <section aria-label={t('Agencies')}>
-        <h3 className="section-title">{t('Agencies')}</h3>
-        {feeds.length === 0 && <p className="muted stop-placeholder">{t('No agencies yet.')}</p>}
-        <ul className="feed-cards">
-          {feeds.map((feed) => {
-            const health = feedHealth(feed)
-            return (
-              <li key={feed.id}>
-                <a href={`#feed/${feed.id}${health.action ? `/${health.action.tab}` : ''}`} className="feed-card">
-                  <span className="feed-card-head">
-                    <strong>{feed.name}</strong>
-                    <HealthPill health={health} />
-                  </span>
-                  <span className="muted">{health.hint}</span>
-                  {health.action && <span className="feed-card-action">{health.action.label}</span>}
-                  {feed.unpublished && <span className="feed-card-pending">{t('Unpublished changes')}</span>}
-                  <ChevronRight className="feed-card-arrow" size={18} aria-hidden="true" />
-                </a>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <FeedAddresses feeds={feeds.filter((feed) => feed.published)} />
-
+          )}
+        </section>
+      )}
+      {!publishingPage && <AgencyList rows={rows} isAdmin={isAdmin} onAdd={onAdd} />}
+      {health?.engine !== 'failing' && system}
       {alerts.length > 0 && (
         <details className="alerts">
           <summary>{t('Recent alerts ({length})', { length: alerts.length })}</summary>
@@ -136,37 +188,5 @@ export function Overview({ api, feeds, alerts, health, isAdmin, busy, publishing
         </details>
       )}
     </div>
-  )
-}
-
-/** The addresses apps read the published data from: on this city's own host, which is where the panel is open. */
-function FeedAddresses({ feeds }: { feeds: AdminFeed[] }) {
-  if (feeds.length === 0) return null
-  // The city is found from the address it is read on, so an IP address serves nothing.
-  if (/^[\d.]+$|^\[/.test(window.location.hostname)) {
-    return <p className="muted"><a href="#domain">{t('Bind a domain to get your publishing addresses.')}</a></p>
-  }
-
-  const base = `${window.location.origin}/feeds`
-  return (
-    <section aria-labelledby="feed-addresses-title" className="feed-addresses">
-      <h3 id="feed-addresses-title" className="section-title">{t('Feed addresses')}</h3>
-      <p className="muted">{t('Give these addresses to Google Maps, Moovit and other apps. No key is needed; after each publish they serve the new data on their own.')}</p>
-      {feeds.map((feed) => (
-        <div key={feed.id} className="feed-address">
-          <strong>{feed.name}</strong>
-          <label className="field">
-            <span>GTFS</span>
-            <input readOnly value={`${base}/${feed.id}/gtfs.zip`} onFocus={(event) => event.target.select()} />
-          </label>
-          {feed.realtime && (
-            <label className="field">
-              <span>{t('GTFS-RT (live data)')}</span>
-              <input readOnly value={`${base}/${feed.id}/gtfs-rt`} onFocus={(event) => event.target.select()} />
-            </label>
-          )}
-        </div>
-      ))}
-    </section>
   )
 }

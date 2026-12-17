@@ -96,8 +96,8 @@ export function ApprovalCard({ api, isAdmin, hasUnpublished, busy, reloadKey, on
   }
 
   return (
-    <section className="publish-card" aria-label={t('Publish approval')}>
-      <h3>{t('Publish approval')}</h3>
+    <section className="record-card approval-panel" aria-label={t('Publish approval')}>
+      <div className="management-heading"><h3>{t('Publish approval')}</h3>{isAdmin && <span className="badge badge-warning">{t('Waiting for approval')} · {pending.length}</span>}</div>
 
       {!isAdmin && hasUnpublished && (
         <form className="editor-list" onSubmit={submitRequest}>
@@ -114,7 +114,7 @@ export function ApprovalCard({ api, isAdmin, hasUnpublished, busy, reloadKey, on
       )}
 
       {!isAdmin && latestMine && (
-        <div className="editor-card">
+        <div className="approval-request">
           <div className="calendar-head">
             <strong>{latestMine.feeds.join(', ')}</strong>
             <span className={`badge ${latestMine.status === 'approved' ? 'badge-ok' : latestMine.status === 'rejected' ? 'badge-bad' : 'badge-warning'}`}>
@@ -132,7 +132,7 @@ export function ApprovalCard({ api, isAdmin, hasUnpublished, busy, reloadKey, on
       )}
 
       {isAdmin && pending.map((item) => (
-        <div key={item.id} className="editor-card">
+        <div key={item.id} className="approval-request">
           <div className="calendar-head">
             <strong>{t('Requested by {email} for {feeds}', { email: item.requestedBy, feeds: item.feeds.join(', ') })}</strong>
             <span className="muted">{dateFormat().format(new Date(item.requestedAt))}</span>

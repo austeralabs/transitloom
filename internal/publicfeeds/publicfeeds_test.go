@@ -421,6 +421,20 @@ func TestVehiclePushIsAuthenticatedMatchedAndServedInGtfsRt(t *testing.T) {
 	}
 }
 
+func TestVehiclePushHonoursBothRecordingTimeNames(t *testing.T) {
+	f := newFixture(t)
+	f.feeds.keys[f.bus.ID] = "bus-key"
+	body := `{"vehicles":[
+		{"id":"old-a","latitude":38.4189,"longitude":27.1287,"recordedAt":"2020-01-01T00:00:00Z"},
+		{"id":"old-b","latitude":38.4189,"longitude":27.1287,"timestamp":"2020-01-01T00:00:00Z"}
+	]}`
+	push := f.do(http.MethodPost, "/v1/realtime/"+f.bus.ID+"/vehicles", "", map[string]string{VehicleKeyHeader: "bus-key"}, body)
+	var result vehicleResult
+	if push.Code != http.StatusOK || json.Unmarshal(push.Body.Bytes(), &result) != nil || result.Accepted != 0 {
+		t.Fatalf("stale positions should be ignored: %d %s", push.Code, push.Body)
+	}
+}
+
 func TestSplitRealtimeEndpointsPassOnTheSourcesLiveData(t *testing.T) {
 	f := newFixture(t)
 	at := time.Unix(1_800_000_000, 0)

@@ -1,9 +1,11 @@
 // Transitloom Enterprise License: see the LICENSE file in this folder.
-import { t } from '../../i18n'
-import { KeyRound, Pencil, Plus, UserCheck, UserX } from 'lucide-react'
+import { locale, t } from '../../i18n'
+import { KeyRound, Pencil, Plus, LockKeyhole, UserCheck, UserX } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AdminError, LicenseRequiredError, UnauthorizedError, type AdminApi, type AdminFeed, type PanelUserRow, type UserAccess, ROLES } from '../adminApi'
 import { Modal, useConfirm } from '../Dialog'
+import { LoadError } from '../LoadError'
+import { RecordSearch } from '../TransitBrowser'
 import { HistoryList } from './HistoryList'
 import { LicenseNotice } from '../LicenseScreen'
 
@@ -19,6 +21,10 @@ export function UsersScreen({ api, feeds, canOpenLicense, onUnauthorized }: Prop
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<PanelUserRow | 'new' | null>(null)
   const [handover, setHandover] = useState<Handover | null>(null)
+  const [history, setHistory] = useState(false)
+  const [query, setQuery] = useState('')
+  const [licensed, setLicensed] = useState(true)
+  const [busy, setBusy] = useState(false)
   const [generation, setGeneration] = useState(0)
   const { confirm, dialog } = useConfirm()
 
@@ -31,6 +37,7 @@ export function UsersScreen({ api, feeds, canOpenLicense, onUnauthorized }: Prop
       (failure) => {
         if (!current) return
         if (failure instanceof UnauthorizedError) onUnauthorized()
+        else if (failure instanceof LicenseRequiredError) setLicensed(false)
         else setError(failureText(failure))
       },
     )
@@ -41,12 +48,15 @@ export function UsersScreen({ api, feeds, canOpenLicense, onUnauthorized }: Prop
 
   async function act(action: () => Promise<void>) {
     setError(null)
+    setBusy(true)
     try {
       await action()
       setGeneration((count) => count + 1)
     } catch (failure) {
       if (failure instanceof UnauthorizedError) onUnauthorized()
       else setError(failureText(failure))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -67,10 +77,21 @@ export function UsersScreen({ api, feeds, canOpenLicense, onUnauthorized }: Prop
     if (yes) void act(() => api.changeUser(user.id, access))
   }
 
-  if (!users) return error ? <p role="alert" className="form-error">{error}</p> : <p role="status" className="muted">{t('Loading…')}</p>
+  if (!licensed) return (
+    <section className="record-card history-empty">
+      <LockKeyhole size={24} aria-hidden="true" />
+      <h3>{t('Multiple users')}</h3>
+      <p className="muted">{t('Manage roles, agency access and account history.')}</p>
+      <LicenseNotice canOpenLicense={canOpenLicense} />
+    </section>
+  )
+  if (!users) return error ? <LoadError message={error} retry={() => { setError(null); setGeneration(count => count + 1) }} /> : <p role="status" className="muted">{t('Loading…')}</p>
 
+  const term = query.trim().toLocaleLowerCase(locale())
+  const shown = users.filter(user => [user.email, t(ROLES[user.role]), ...user.feedNames]
+    .some(value => value.toLocaleLowerCase(locale()).includes(term)))
   return (
-    <div className="editor-list">
+    <div className="settings-stack">
       {dialog}
       {editing && (
         <UserForm
@@ -89,36 +110,45 @@ export function UsersScreen({ api, feeds, canOpenLicense, onUnauthorized }: Prop
       )}
       {handover && <PasswordHandover handover={handover} onClose={() => setHandover(null)} />}
 
-      <div><button type="button" className="secondary" onClick={() => setEditing('new')}><Plus size={16} aria-hidden="true" />{t('Add a new user')}</button></div>
+      <div className="management-heading">
+        <div className="segments" role="group" aria-label={t('Users')}>
+          <button type="button" className={`segment ${!history ? 'selected' : ''}`} aria-pressed={!history} onClick={() => setHistory(false)}>{t('Users')} ({users.length})</button>
+          <button type="button" className={`segment ${history ? 'selected' : ''}`} aria-pressed={history} onClick={() => setHistory(true)}>{t('Account history')}</button>
+        </div>
+        {!history && <button type="button" className="primary" disabled={busy} onClick={() => setEditing('new')}><Plus size={16} aria-hidden="true" />{t('Add a new user')}</button>}
+      </div>
       {error && <p role="alert" className="form-error">{error}</p>}
-
-      <ul className="findings" aria-label={t('Users')}>
-        {users.map((user) => (
-          <li key={user.id} className={`finding user-row ${user.disabled ? 'user-off' : ''}`}>
-            <div className="user-main">
-              <p className="feed-title">
-                <strong className="user-email">{user.email}</strong>
-                {user.self && <span className="badge badge-edit">{t('You')}</span>}
-                {user.disabled && <span className="badge badge-bad">{t('Closed')}</span>}
-                {user.locked && <span className="badge badge-warning">{t('Temporarily locked')}</span>}
-              </p>
-              <p className="muted">{t(ROLES[user.role] ?? user.role)} · {user.role === 'admin' ? t('All data') : user.feedNames.join(', ')}</p>
-            </div>
-            {!user.self && (
-              <div className="card-actions">
-                <button type="button" className="ghost" onClick={() => setEditing(user)}><Pencil size={16} aria-hidden="true" />{t('Edit')}</button>
-                <button type="button" className="ghost" onClick={() => void resetPassword(user)}><KeyRound size={16} aria-hidden="true" />{t('Reset password')}</button>
-                {user.disabled
-                  ? <button type="button" className="ghost" onClick={() => void setDisabled(user, false)}><UserCheck size={16} aria-hidden="true" />{t('Reopen the account')}</button>
-                  : <button type="button" className="ghost danger" onClick={() => void setDisabled(user, true)}><UserX size={16} aria-hidden="true" />{t('Close the account')}</button>}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      <h3 className="section-title">{t('Account history')}</h3>
-      <HistoryList key={generation} api={api} onUnauthorized={onUnauthorized} />
+      {history ? <HistoryList key={generation} api={api} canOpenLicense={canOpenLicense} onUnauthorized={onUnauthorized} /> : (
+        <>
+          <RecordSearch label={t('Search email, role or agency')} value={query} onChange={setQuery} />
+          {shown.length === 0 && <p role="status" className="muted">{t('No matching users.')}</p>}
+          <ul className="record-card account-list" aria-label={t('Users')}>
+            {shown.map((user) => (
+              <li key={user.id} className={`user-row ${user.disabled ? 'user-off' : ''}`}>
+                <span className="avatar" aria-hidden="true">{user.email.charAt(0).toLocaleUpperCase(locale())}</span>
+                <div className="user-main">
+                  <p className="user-identity">
+                    <strong className="user-email">{user.email}</strong>
+                    {user.self && <span className="badge badge-edit">{t('You')}</span>}
+                    {user.disabled && <span className="badge badge-bad">{t('Closed')}</span>}
+                    {user.locked && <span className="badge badge-warning">{t('Temporarily locked')}</span>}
+                  </p>
+                  <p className="muted">{t(ROLES[user.role] ?? user.role)} · {user.role === 'admin' ? t('All data') : user.feedNames.join(', ')}</p>
+                </div>
+                {!user.self && (
+                  <div className="card-actions">
+                    <button type="button" disabled={busy} className="ghost" onClick={() => setEditing(user)}><Pencil size={16} aria-hidden="true" />{t('Edit')}</button>
+                    <button type="button" disabled={busy} className="ghost" onClick={() => void resetPassword(user)}><KeyRound size={16} aria-hidden="true" />{t('Reset password')}</button>
+                    {user.disabled
+                      ? <button type="button" disabled={busy} className="ghost" onClick={() => void setDisabled(user, false)}><UserCheck size={16} aria-hidden="true" />{t('Reopen the account')}</button>
+                      : <button type="button" disabled={busy} className="ghost danger" onClick={() => void setDisabled(user, true)}><UserX size={16} aria-hidden="true" />{t('Close the account')}</button>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }
@@ -165,6 +195,7 @@ function UserForm({ user, api, feeds, canOpenLicense, onClose, onSaved, onUnauth
         {role === 'editor' && (
           <fieldset className="choice-group">
             <legend>{t('Data they can edit')}</legend>
+            {feeds.length === 0 && <p className="muted">{t('No agencies yet.')}</p>}
             {feeds.map((feed) => (
               <label key={feed.id} className="check-row">
                 <input type="checkbox" checked={feedNames.includes(feed.name)} onChange={(event) => setFeedNames(event.target.checked ? [...feedNames, feed.name] : feedNames.filter((name) => name !== feed.name))} />
@@ -177,7 +208,7 @@ function UserForm({ user, api, feeds, canOpenLicense, onClose, onSaved, onUnauth
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="secondary" onClick={onClose}>{t('Cancel')}</button>
-          <button type="submit" className="primary" disabled={busy}>{busy ? t('Saving…') : user ? t('Save') : t('Add the user')}</button>
+          <button type="submit" className="primary" disabled={busy || (role === 'editor' && !feedNames.length)}>{busy ? t('Saving…') : user ? t('Save') : t('Add the user')}</button>
         </div>
       </form>
     </Modal>
@@ -200,7 +231,7 @@ function PasswordHandover({ handover, onClose }: { handover: Handover; onClose: 
         <button
           type="button"
           className="secondary"
-          onClick={() => void navigator.clipboard.writeText(handover.password).then(() => setCopied(true), () => setCopied(false))}
+          onClick={() => navigator.clipboard ? void navigator.clipboard.writeText(handover.password).then(() => setCopied(true), () => setCopied(false)) : setCopied(false)}
         >
           {copied ? t('Copied') : t('Copy')}
         </button>

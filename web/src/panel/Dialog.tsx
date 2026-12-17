@@ -1,17 +1,28 @@
 import { t } from '../i18n'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 /** A modal built on the platform's dialog, which already traps focus and closes on Escape. */
 export function Modal({ title, wide, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal()
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    // Close before React detaches the element so the browser restores the opener's focus.
+    return () => {
+      // A discard confirmation can unmount together with its parent form.
+      dialog.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(child => child.close())
+      dialog.close()
+    }
   }, [])
 
   return (
-    <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-labelledby={titleId} onClose={onClose}>
+    <dialog ref={ref} className={wide ? 'modal modal-wide' : 'modal'} aria-labelledby={titleId} onCancel={(event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }}>
       <h2 id={titleId}>{title}</h2>
       {children}
     </dialog>

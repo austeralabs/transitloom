@@ -1,4 +1,6 @@
 import { locale, t, msg } from '../i18n'
+import { Check, KeyRound, ShieldCheck } from 'lucide-react'
+import { useLeaveWarning } from './useLeaveWarning'
 import { useState, type FormEvent } from 'react'
 import { AdminError, UnauthorizedError, type AdminApi, type LicenseStatus } from './adminApi'
 
@@ -20,6 +22,8 @@ export function LicenseScreen({ api, license, onChanged, onUnauthorized }: { api
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  useLeaveWarning(!!token.trim())
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -43,16 +47,11 @@ export function LicenseScreen({ api, license, onChanged, onUnauthorized }: { api
   const graceEnds = expires ? new Date(expires.getTime() + GRACE_DAYS * 24 * 60 * 60 * 1000) : null
 
   return (
-    <div className="editor-list">
-      <section className="editor-card" aria-label={t('License status')}>
+    <div className="settings-columns">
+      <section className="record-card settings-card">
+        <h3><ShieldCheck size={18} aria-hidden="true" />{t('License status')}</h3>
         {license.restricted ? (
-          <>
-            <p className="notice">{t('No license is installed.')}</p>
-            <p>{t('A license opens the following:')}</p>
-            <ul className="license-features">
-              {FEATURES.map((feature) => <li key={feature}>{t(feature)}</li>)}
-            </ul>
-          </>
+          <p className="notice">{license.expiresAt ? t('License expired') : t('No license is installed.')}</p>
         ) : license.inGracePeriod && graceEnds ? (
           <p className="notice">{t('The license has expired. All features stay open until {v1}.', { v1: dateFormat().format(graceEnds) })}</p>
         ) : (
@@ -61,19 +60,23 @@ export function LicenseScreen({ api, license, onChanged, onUnauthorized }: { api
             {expires && <div><dt>{t('Validity')}</dt><dd>{t('Until {v0}', { v0: dateFormat().format(expires) })}</dd></div>}
           </dl>
         )}
+        <h4>{t('Licensed features')}</h4>
+        <ul className="license-options">
+          {FEATURES.map(feature => <li key={feature}><Check size={16} aria-hidden="true" />{t(feature)}</li>)}
+        </ul>
       </section>
 
-      <form className="editor-card" onSubmit={submit}>
-        <label className="field field-grow">
+      <form className="record-card settings-card" onSubmit={submit}>
+        <h3><KeyRound size={18} aria-hidden="true" />{license.restricted ? t('Install the license') : t('Renew license')}</h3>
+        <label className="field">
           <span>{t('License text')}</span>
           <textarea
-            className="license-text"
-            rows={4}
+            rows={6} disabled={busy} autoComplete="off" spellCheck={false}
             value={token}
             required
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'license-error' : undefined}
-            onChange={(event) => setToken(event.target.value)}
+            onChange={(event) => { setToken(event.target.value); setSaved(false); setError(null) }}
           />
         </label>
         {error && <p id="license-error" role="alert" className="form-error">{error}</p>}

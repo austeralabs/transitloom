@@ -311,6 +311,7 @@ func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable, validS
 
 // rewriteRules are what a rewritten file takes from the plan.
 type rewriteRules struct {
+	impact           *repairImpact
 	plan             buildPlan
 	usable           map[string]bool
 	validStops       map[string]bool
@@ -343,17 +344,35 @@ func rewriteEntry(entry *zip.File, w io.Writer, edits map[string]map[string]stri
 			row[carsAllowedColumn] = carries
 		}
 	}
-	leftOut := func(trip string) bool {
-		return plan.removed[trip] || (rules.usable != nil && !rules.usable[trip])
+	entryName := gtfs.EntryName(entry.Name)
+	exclude := func(trip string, invalidStop bool) bool {
+		if rules.filtered && plan.removed[trip] {
+			return true
+		}
+		brokenTrip := rules.filtered && rules.usable != nil && !rules.usable[trip]
+		if !invalidStop && !brokenTrip {
+			return false
+		}
+		if rules.impact != nil && !rules.timeFixesHere {
+			if entryName == FileTrips {
+				rules.impact.countTrip(trip)
+			} else {
+				rules.impact.StopTimes++
+			}
+		}
+		return true
 	}
 	applyTimes := func(key string, row map[string]string) {
 		if fixed, ok := rules.repaired[key]; rules.timeFixesHere && ok {
+			if rules.impact != nil {
+				rules.impact.countTrip(row["trip_id"])
+				rules.impact.StopTimes++
+			}
 			row["arrival_time"], row["departure_time"] = fixed.Arrival, fixed.Departure
 		}
 	}
 
 	seen := map[string]bool{}
-	entryName := gtfs.EntryName(entry.Name)
 	return gtfs.Rewrite(entry, w, extra, func(row map[string]string) bool {
 		key := ""
 		if edits != nil || rules.timeFixesHere || rules.calDatesFiltered {
@@ -365,10 +384,8 @@ func rewriteEntry(entry *zip.File, w io.Writer, edits map[string]map[string]stri
 		if rules.calDatesFiltered && plan.removedCalDates[key] {
 			return false
 		}
-		if rules.filtered && leftOut(row["trip_id"]) {
-			return false
-		}
-		if rules.validStops != nil && !knownStop(rules.validStops, row["stop_id"], row["location_id"], row["location_group_id"]) {
+		invalidStop := rules.validStops != nil && !knownStop(rules.validStops, row["stop_id"], row["location_id"], row["location_group_id"])
+		if (rules.filtered || invalidStop) && exclude(row["trip_id"], invalidStop) {
 			return false
 		}
 		for column, value := range edits[key] {
@@ -384,7 +401,7 @@ func rewriteEntry(entry *zip.File, w io.Writer, edits map[string]map[string]stri
 				continue
 			}
 			values := edits[key]
-			if trip, ok := values["trip_id"]; rules.filtered && ok && leftOut(trip) {
+			if trip, ok := values["trip_id"]; rules.filtered && ok && exclude(trip, false) {
 				continue
 			}
 			applyTimes(key, values)

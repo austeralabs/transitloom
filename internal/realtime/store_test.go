@@ -164,14 +164,32 @@ func TestBadReportsAreRejected(t *testing.T) {
 	}
 }
 
-func TestOldRecordedTimeIsReplacedWithNow(t *testing.T) {
+func TestInvalidRecordingTimesAreNotPublishedAsCurrent(t *testing.T) {
 	store, _, path := newTestStore(t)
-	old := t0.Add(-10 * time.Minute)
+	old, future := t0.Add(-10*time.Minute), t0.Add(3*time.Minute)
+	a, b := report("a", 38.4189, 27.1287), report("b", 38.4189, 27.1287)
+	a.RecordedAt, b.RecordedAt = &old, &future
+	accepted, matched := store.Upsert("feed", path, []VehicleReport{a, b, report("c", 38.4189, 27.1287)})
+	if accepted != 1 || matched != 1 {
+		t.Fatalf("accepted %d, matched %d, want only the report without a timestamp", accepted, matched)
+	}
+	active := store.Active("feed")
+	if len(active) != 1 || active[0].ID != "c" || !active[0].Timestamp.Equal(t0) {
+		t.Fatalf("unexpected active positions: %+v", active)
+	}
+}
+
+func TestLateReportCannotReplaceANewerPosition(t *testing.T) {
+	store, _, path := newTestStore(t)
+	store.Upsert("feed", path, []VehicleReport{report("a", 38.4350, 27.1686)})
+	earlier := t0.Add(-time.Minute)
 	r := report("a", 38.4189, 27.1287)
-	r.RecordedAt = &old
-	store.Upsert("feed", path, []VehicleReport{r})
-	if v := store.Active("feed")[0]; !v.Timestamp.Equal(t0) {
-		t.Fatalf("timestamp %v, want the server time", v.Timestamp)
+	r.RecordedAt = &earlier
+	if accepted, _ := store.Upsert("feed", path, []VehicleReport{r}); accepted != 0 {
+		t.Fatal("accepted an out-of-order report")
+	}
+	if v := store.Active("feed")[0]; v.Latitude != 38.4350 || !v.Timestamp.Equal(t0) {
+		t.Fatalf("newer position was lost: %+v", v)
 	}
 }
 

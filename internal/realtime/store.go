@@ -75,11 +75,18 @@ func (s *Store) Upsert(feedID, zipPath string, reports []VehicleReport) (accepte
 		}
 
 		recorded := now
-		if r.RecordedAt != nil && !(now.Sub(*r.RecordedAt) > StaleAfter || r.RecordedAt.Sub(now) > 2*time.Minute) {
+		if r.RecordedAt != nil {
 			recorded = *r.RecordedAt
+			if now.Sub(recorded) > StaleAfter || recorded.Sub(now) > 2*time.Minute {
+				continue
+			}
 		}
 
-		if _, exists := m[id]; !exists && len(m) >= maxVehiclesPerFeed {
+		if previous, exists := m[id]; exists {
+			if recorded.Before(previous.Timestamp) {
+				continue
+			}
+		} else if len(m) >= maxVehiclesPerFeed {
 			continue
 		}
 

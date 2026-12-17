@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { t } from '../i18n'
 import { AdminError, UnauthorizedError, type AdminApi, type AdminFeed } from './adminApi'
+import { useFormClose } from './useLeaveWarning'
 import { Modal } from './Dialog'
 import { AgencyAddressFields, browserTimeZone } from './AgencyForm'
 import { FileField } from './FileField'
@@ -13,7 +14,9 @@ export function AddFeedForm({ api, onAdded, onClose, onUnauthorized }: Props) {
   const [url, setUrl] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [agencyUrl, setAgencyUrl] = useState('')
-  const [timeZone, setTimeZone] = useState(browserTimeZone)
+  const [initialZone] = useState(browserTimeZone)
+  const [timeZone, setTimeZone] = useState(initialZone)
+  const { close, dialog } = useFormClose(!!(name || url || file || agencyUrl || timeZone !== initialZone), onClose)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -33,7 +36,8 @@ export function AddFeedForm({ api, onAdded, onClose, onUnauthorized }: Props) {
   }
 
   return (
-    <Modal title={t('Add agency')} onClose={onClose}>
+    <Modal title={t('Add agency')} onClose={close}>
+      {dialog}
       <form onSubmit={submit}>
         <label className="field"><span>{t('Organization name')}</span><input value={name} required maxLength={200} autoComplete="off" onChange={(event) => setName(event.target.value)} /></label>
         <fieldset className="choice-group">
@@ -48,7 +52,7 @@ export function AddFeedForm({ api, onAdded, onClose, onUnauthorized }: Props) {
         <p className="muted">{t('The data is checked, which can take a few minutes. If there are problems you can open the agency and correct them. Publish afterwards so it reaches riders.')}</p>
         {error && <p role="alert" className="form-error">{error}</p>}
         <div className="modal-actions">
-          <button type="button" className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button type="button" className="secondary" onClick={close}>{t('Cancel')}</button>
           <button type="submit" className="primary" disabled={busy}>{busy ? t('Checking…') : t('Add agency')}</button>
         </div>
       </form>

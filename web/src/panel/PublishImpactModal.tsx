@@ -11,9 +11,9 @@ type Props = {
 }
 
 /** Shows how lines, served stops and trip counts change before an administrator publishes. */
-export function PublishImpactModal({ api, approvingFrom, onConfirm, onCancel }: Props) {
-  const [preview, setPreview] = useState<PublishImpactPreview | null>(null)
-  const [loading, setLoading] = useState(true)
+export function PublishImpactModal({ api, ...props }: Props) {
+  const [preview, setPreview] = useState<PublishImpactPreview | null>()
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -21,26 +21,40 @@ export function PublishImpactModal({ api, approvingFrom, onConfirm, onCancel }: 
       .then((loaded) => {
         if (active) setPreview(loaded)
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false)
+      .catch(() => {
+        if (active) setPreview(null)
       })
     return () => {
       active = false
     }
-  }, [api])
+  }, [api, attempt])
 
+  function retry() {
+    setPreview(undefined)
+    setAttempt((value) => value + 1)
+  }
+
+  return <PublishImpactDialog {...props} preview={preview} onRetry={retry} />
+}
+
+type DialogProps = Omit<Props, 'api'> & {
+  preview: PublishImpactPreview | null | undefined
+  onRetry: () => void
+}
+
+export function PublishImpactDialog({ preview, approvingFrom, onConfirm, onCancel, onRetry }: DialogProps) {
   return (
     <Modal title={t('Publish the changes?')} onClose={onCancel}>
       <p>{t('The changes are checked and opened to riders. If some data has problems, its old version is used; the new routing engine is tested first, and if that fails the running engine stays.')}</p>
 
       <section aria-label={t('Rider impact preview')} className="editor-list">
         <h3>{t('Rider impact preview')}</h3>
-        {loading && <p role="status" className="muted">{t('Loading…')}</p>}
-        {!loading && (!preview || preview.feeds.length === 0) && (
+        {preview === undefined && <p role="status" className="muted">{t('Loading…')}</p>}
+        {preview === null && <p role="alert" className="form-error">{t('Could not load the rider impact preview. Try again before publishing.')}</p>}
+        {preview?.feeds.length === 0 && (
           <p className="muted">{t('No line or stop differences from the running release.')}</p>
         )}
-        {!loading && preview && preview.feeds.map((item) => (
+        {preview?.feeds.map((item) => (
           <div key={item.feed} className="editor-card">
             <div className="calendar-head">
               <strong>{item.feed}</strong>
@@ -66,9 +80,12 @@ export function PublishImpactModal({ api, approvingFrom, onConfirm, onCancel }: 
 
       <div className="modal-actions">
         <button type="button" className="secondary" onClick={onCancel}>{t('Cancel')}</button>
-        <button type="button" className="primary" onClick={onConfirm}>
-          {approvingFrom ? t('Approve and publish') : t('Publish')}
-        </button>
+        {preview === null && <button type="button" className="primary" onClick={onRetry}>{t('Try again')}</button>}
+        {preview && (
+          <button type="button" className="primary" onClick={onConfirm}>
+            {approvingFrom ? t('Approve and publish') : t('Publish')}
+          </button>
+        )}
       </div>
     </Modal>
   )

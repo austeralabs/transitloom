@@ -66,9 +66,13 @@ func (m *Module) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (m *Module) handleMe(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
+	city, err := m.cities.ByID(r.Context(), u.CityID)
+	if err != nil {
+		httpx.Internal(w, r, err)
+		return
+	}
 	names := u.FeedIDs
 	if m.feeds != nil && len(u.FeedIDs) > 0 {
-		var err error
 		if names, err = m.feeds.Names(r.Context(), u.FeedIDs); err != nil {
 			httpx.Internal(w, r, err)
 			return
@@ -80,8 +84,9 @@ func (m *Module) handleMe(w http.ResponseWriter, r *http.Request) {
 	httpx.OK(w, struct {
 		Email     string   `json:"email"`
 		Role      string   `json:"role"`
+		CityName  string   `json:"cityName"`
 		FeedNames []string `json:"feedNames"`
-	}{u.Email, u.Role, names})
+	}{u.Email, u.Role, city.Name, names})
 }
 
 func (m *Module) handleLogout(w http.ResponseWriter, r *http.Request) {

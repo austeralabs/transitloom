@@ -20,6 +20,8 @@ export type AdminFeed = {
 
 export type DomainStatus = { host: string | null; secure: boolean }
 
+export type RepairKind = 'fixStopTimes' | 'removeBrokenTrips'
+export type RepairImpact = { trips: number; stopTimes: number }
 export type AdminFinding = { code: string; severity: string; count: number; explanation: string; samples: string }
 
 export type AdminFeedDetail = {
@@ -134,7 +136,7 @@ export type UpdateStatus = {
   /** The last update run. */
   progress: { state: UpdateState; step: UpdateStep; from: string; to: string; updatedAt: string } | null
 }
-export type AdminUser = { email: string; role: 'admin' | 'editor'; feedNames: string[] }
+export type AdminUser = { cityName: string; email: string; role: 'admin' | 'editor'; feedNames: string[] }
 export type UserAccess = { role: 'admin' | 'editor'; feedNames: string[] }
 export const ROLES: Record<string, string> = { admin: msg('City administrator'), editor: msg('Agency editor') }
 
@@ -247,6 +249,7 @@ export class AdminApi {
   setCarriesCars = (id: string, routeId: string, carriesCars: boolean) => this.request<void>('PUT', `/feeds/${id}/lines/${encodeURIComponent(routeId)}/cars`, { carriesCars })
   removeLine = (id: string, routeId: string) => this.request<void>('DELETE', `/feeds/${id}/lines/${encodeURIComponent(routeId)}`)
   startFeed = (id: string) => this.request<void>('POST', `/feeds/${id}/start`)
+  previewRepair = (id: string, kind: RepairKind) => this.request<RepairImpact>('GET', `/feeds/${id}/repairs/preview?kind=${kind}`)
   saveRepairs = (id: string, change: { removeBrokenTrips?: boolean; fixStopTimes?: boolean }) => this.request<void>('PUT', `/feeds/${id}/repairs`, change)
   saveRealtime = (id: string, url: string | null) => this.request<{ reachable: boolean; realtime: boolean }>('PUT', `/feeds/${id}/realtime`, { url })
   serviceAlerts = (id: string) => this.request<AdminRealtimeState>('GET', `/feeds/${id}/service-alerts`)

@@ -61,13 +61,24 @@ export function daysUntil(date: string, today = new Date()) {
 export type FeedHealth = { tone: 'ok' | 'warning' | 'bad' | 'idle'; label: string; hint: string; action?: { label: string; tab: 'lines' | 'dates' | 'status' } }
 
 /** What a feed's state means for a person, in words and with what to do about it. */
-export function feedHealth(feed: { status: string | null; serviceEnd: string | null; errors: number; unpublished?: boolean }, today = new Date()): FeedHealth {
+export function feedHealth(feed: { status: string | null; serviceEnd: string | null; errors: number; unpublished?: boolean; rejectionCode?: string | null }, today = new Date()): FeedHealth {
   const end = feed.serviceEnd
   const days = end ? daysUntil(end, today) : null
   const endText = end ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(`${end}T00:00:00`)) : ''
   if (feed.status === null && feed.unpublished) return { tone: 'idle', label: t('Draft'), hint: t('Your changes are ready; they are checked when you publish.') }
   if (feed.status === null) return { tone: 'idle', label: t('Empty'), hint: t('No lines to publish yet.'), action: { label: t('Add the first line'), tab: 'lines' } }
+  if (days !== null && days < 0 && feed.errors > 0) {
+    return {
+      tone: 'bad',
+      label: t('Expired'),
+      hint: t('Service ended on {endText}. Fix {errors} error and review the dates.|Service ended on {endText}. Fix {errors} errors and review the dates.', { endText, errors: feed.errors.toLocaleString(locale()) }),
+      action: { label: t('See the problems'), tab: 'status' },
+    }
+  }
   if (days !== null && days < 0) return { tone: 'bad', label: t('Expired'), hint: t('Ended on {endText}. Ask the agency for a new file, or extend the dates if the times are unchanged.', { endText }), action: { label: t('Extend the dates'), tab: 'dates' } }
+  if (feed.rejectionCode === 'validation_failed' && feed.errors === 0) {
+    return { tone: 'bad', label: t('Has problems'), hint: t('Calendar blocks publishing'), action: { label: t('See the problems'), tab: 'status' } }
+  }
   if (feed.status !== 'accepted') {
     return feed.errors > 0
       ? { tone: 'bad', label: t('Has problems'), hint: t('{errors} error must be fixed.|{errors} errors must be fixed.', { errors: feed.errors.toLocaleString(locale()) }), action: { label: t('See the problems'), tab: 'status' } }
@@ -168,4 +179,31 @@ export function countFarFrom(center: [number, number], points: { latitude: numbe
     const east = (point.longitude - center[0]) * toRadians * Math.cos(center[1] * toRadians)
     return 6371 * Math.hypot(north, east) > kilometers
   }).length
+}
+
+/** Dates in a rejected feed can still be malformed. A missing date must never look valid. */
+export function serviceDate(raw: string) {
+  const iso = toDateInput(raw)
+  const date = new Date(iso + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : ''
+}
+
+export function serviceStatus(endDate: string, today = new Date()) {
+  const end = serviceDate(endDate)
+  if (!end) return 'unknown'
+  const left = daysUntil(end, today)
+  return left < 0 ? 'expired' : left <= 14 ? 'soon' : 'later'
+}
+
+/** Month shortcuts never roll a day like August 31 into March when targeting February. */
+export function extendEnd(end: string, months: number, today = new Date()) {
+  const localToday = toLocalInput(today).slice(0, 10)
+  const base = new Date((end > localToday ? end : localToday) + 'T00:00:00Z')
+  const last = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + months + 1, 0))
+  last.setUTCDate(Math.min(base.getUTCDate(), last.getUTCDate()))
+  return last.toISOString().slice(0, 10)
+}
+
+export function validPosition<T extends { latitude: number | null; longitude: number | null }>(point: T): point is T & { latitude: number; longitude: number } {
+  return point.latitude !== null && point.longitude !== null && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180
 }

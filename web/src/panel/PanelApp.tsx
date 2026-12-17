@@ -1,41 +1,49 @@
+import { QualityScreen } from './QualityScreen'
 import { AgencyForm } from './AgencyForm'
+import { LoadError } from './LoadError'
 import { StartGuide } from './StartGuide'
-import { locale, serverText, t, msg, useLang } from '../i18n'
-import { ArrowLeft, CalendarDays, Download, Map as MapIcon, Radio, CircleAlert, CircleCheck, ClipboardCheck, History, KeyRound, LayoutDashboard, LoaderCircle, LogOut, Globe, MapPin, Plus, Rocket, Route, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { locale, t, msg, useLang } from '../i18n'
+import { Clock3, CalendarDays, ChevronRight, Radio, CircleAlert, CircleCheck, ClipboardCheck, History, LoaderCircle, MapPin, Rocket, Route, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react'
 import { feedHealth, modeLabel } from '../format'
 import { App } from '../App'
 import { Logo } from '../Logo'
 import { Preferences } from '../Preferences'
 import { PasswordInput } from './PasswordInput'
-import { AdminApi, AdminError, ROLES, UnauthorizedError, type AdminFeed, type AdminFeedDetail, type AdminFinding, type AdminHealth, type AdminUser, type LicenseStatus, type PublishRequestRow, type PublishResult } from './adminApi'
+import { AdminApi, AdminError, UnauthorizedError, type AdminFeed, type AdminFeedDetail, type AdminHealth, type AdminUser, type DomainStatus, type LicenseStatus, type PublishRequestRow, type PublishResult } from './adminApi'
 import { AddFeedForm } from './AddFeedForm'
-import { DomainScreen } from './DomainScreen'
+import { SettingsScreen, type SettingsRoute } from './SettingsScreen'
 import { Modal, useConfirm } from './Dialog'
 import { PublishImpactModal } from './PublishImpactModal'
 import { hasUnsaved, leaveUnsaved } from './useLeaveWarning'
-import { RealtimeEditor, ServicesEditor, StopsEditor } from './FeedEditors'
+import { RealtimeEditor } from './RealtimeEditor'
+import { ServicesEditor } from './ServicesEditor'
+import { StopsEditor } from './StopsEditor'
 import { HealthPill, Overview } from './Overview'
 import { HistoryList } from './enterprise/HistoryList'
-import { LicenseScreen } from './LicenseScreen'
-import { LinesEditor } from './LinesEditor'
+import { LinesEditor, lineTitle } from './LinesEditor'
 import { TripsEditor } from './TripsEditor'
-import { UsersScreen } from './enterprise/UsersScreen'
-import { UpdatesScreen } from './UpdatesScreen'
+import { NavigationDrawer, PanelNavigation } from './PanelNavigation'
+
+const compactScreen = window.matchMedia('(max-width: 860px)')
+function subscribeScreen(onChange: () => void) {
+  compactScreen.addEventListener('change', onChange)
+  return () => compactScreen.removeEventListener('change', onChange)
+}
 
 const api = new AdminApi()
-// Trips have no tab of their own: they open from a line, or from a finding about their times.
+type TripOrigin = 'status' | { id: string; name: string } | null
+type Notice = { kind: 'ok' | 'error'; text: string }
 type Tab = 'lines' | 'stops' | 'dates' | 'live' | 'status' | 'history' | 'trips'
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'lines', label: msg('Lines'), icon: Route },
+  { id: 'trips', label: msg('Trips'), icon: Clock3 },
   { id: 'stops', label: msg('Stops'), icon: MapPin },
   { id: 'dates', label: msg('Calendar'), icon: CalendarDays },
   { id: 'live', label: msg('Live data'), icon: Radio },
   { id: 'status', label: msg('Checks'), icon: ClipboardCheck },
   { id: 'history', label: msg('History'), icon: History },
 ]
-// Findings about the order of a trip's times, which the trips tab can list and fix.
-const TIME_FINDINGS = ['stop_time_with_arrival_before_previous_departure_time', 'stop_time_with_only_arrival_or_departure_time', 'stop_time_with_departure_before_arrival_time']
 const PUBLISH_ERRORS: Record<string, string> = {
   no_publishable_feeds: msg('There is no valid data to publish.'),
   map_not_found: msg('The map file was not found.'),
@@ -45,10 +53,6 @@ const PUBLISH_ERRORS: Record<string, string> = {
   interrupted: msg('Publishing stopped halfway when the server restarted; publish again.'),
   no_previous_release: msg('There is no previous version to return to.'),
   previous_files_missing: msg('The previous version’s files no longer exist.'),
-}
-
-function formatDate(date: string | null) {
-  return date ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`)) : t('Unknown')
 }
 
 function describeError(error: unknown) {
@@ -190,10 +194,10 @@ function PasswordForm({ onDone, onCancel }: { onDone: () => void; onCancel: () =
 }
 
 /** Where the panel is, kept in the address so that reload and the back button work. */
-function readRoute() {
-  const hash = window.location.hash.slice(1)
-  const [, feedId] = hash.startsWith('feed/') ? hash.split('/') : []
-  return { showingUsers: hash === 'users', showingPreview: hash === 'preview', licenseRoute: hash === 'license', domainRoute: hash === 'domain', updatesRoute: hash === 'updates', selectedId: feedId ?? null }
+function readRoute(hash = window.location.hash.slice(1)) {
+  const selectedId = hash.startsWith('feed/') ? hash.split('/')[1] || null : null
+  const settingsRoute: SettingsRoute | null = hash === 'settings' || hash === 'users' || hash === 'domain' || hash === 'updates' || hash === 'license' ? hash : null
+  return { showingPublications: hash === 'publishing', settingsRoute, showingPreview: hash === 'preview', selectedId }
 }
 
 /** A feed's tab, as in #feed/<id>/dates, so that a link can open a feed where its next step is done. */
@@ -208,6 +212,7 @@ function go(hash: string) {
 
 export function PanelApp() {
   useLang()
+  const compact = useSyncExternalStore(subscribeScreen, () => compactScreen.matches)
   useEffect(() => {
     document.title = t('Transitloom Data Panel')
   })
@@ -218,14 +223,19 @@ export function PanelApp() {
   const [alerts, setAlerts] = useState<{ at: string; message: string }[]>([])
   const [systemHealth, setSystemHealth] = useState<AdminHealth | null>(null)
   const [feeds, setFeeds] = useState<AdminFeed[] | null>(null)
-  const [{ showingUsers, showingPreview, licenseRoute, domainRoute, updatesRoute, selectedId }, setRoute] = useState(readRoute)
+  const [{ showingPublications, settingsRoute, showingPreview, selectedId }, setRoute] = useState(readRoute)
   const [license, setLicense] = useState<LicenseStatus | null>(null)
   // Only a self-hosted install's API answers this.
-  const [canOpenDomain, setCanOpenDomain] = useState(false)
+  const [domain, setDomain] = useState<DomainStatus | null>(null)
   const [detail, setDetail] = useState<AdminFeedDetail | null>(null)
+  const [feedsError, setFeedsError] = useState<string | null>(null)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  const feedsRequest = useRef(0)
+  const detailRequest = useRef(0)
   const [tab, setTab] = useState<Tab>(readTab)
-  const [onlyProblemTrips, setOnlyProblemTrips] = useState(false)
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [agencyRevision, setAgencyRevision] = useState(0)
+  const [tripOrigin, setTripOrigin] = useState<TripOrigin>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState<'check' | 'drop' | 'publish' | 'repair' | null>(null)
   const [publishReview, setPublishReview] = useState<{ request: PublishRequestRow | null } | null>(null)
   const [approvalReloadKey, setApprovalReloadKey] = useState(0)
@@ -256,13 +266,20 @@ export function PanelApp() {
       agreed = false
       const next = readRoute()
       setRoute(next)
+      setAddingFeed(false)
+      setChangingPassword(false)
+      setPublishReview(null)
+      if (readRoute(new URL(event.oldURL).hash.slice(1)).selectedId !== next.selectedId) setDetailError(null)
       // Moving between a feed's tabs by address keeps what is loaded.
       setDetail((loaded) => (loaded && loaded.feed.id === next.selectedId ? loaded : null))
       setTab(readTab())
-      setOnlyProblemTrips(false)
+      setTripOrigin(null)
       setNotice(null)
       // A screen reader is told where it arrived, and the keyboard carries on from there.
-      requestAnimationFrame(() => document.getElementById('page-title')?.focus({ preventScroll: true }))
+      requestAnimationFrame(() => {
+        document.querySelector('.workspace')?.scrollTo(0, 0)
+        document.getElementById('page-title')?.focus({ preventScroll: true })
+      })
     }
     document.addEventListener('click', clicked, true)
     window.addEventListener('hashchange', changed)
@@ -276,8 +293,17 @@ export function PanelApp() {
 
   const signedOut = useCallback((message: string | null = null) => {
     setUser(null)
+    feedsRequest.current++
+    detailRequest.current++
     setFeeds(null)
+    setFeedsError(null)
+    setDetailError(null)
+    setNotice(null)
+    setAddingFeed(false)
+    setPublishReview(null)
     setSystemHealth(null)
+    setDomain(null)
+    setLicense(null)
     setDetail(null)
     setChangingPassword(false)
     setLoginNotice(message)
@@ -297,22 +323,33 @@ export function PanelApp() {
   }, [])
 
   const refresh = useCallback(async () => {
+    const request = ++feedsRequest.current
+    setFeedsError(null)
     try {
-      setFeeds(await api.feeds())
-      setAlerts(await api.alerts())
+      const loaded = await api.feeds()
+      if (request !== feedsRequest.current) return
+      setFeeds(loaded)
+      const messages = await api.alerts()
+      if (request === feedsRequest.current) setAlerts(messages)
     } catch (error) {
+      if (request !== feedsRequest.current) return
       if (error instanceof UnauthorizedError) handleUnauthorized()
-      else setNotice({ kind: 'error', text: describeError(error) })
+      else setFeedsError(describeError(error))
     }
   }, [handleUnauthorized])
 
   const refreshDetail = useCallback(async () => {
-    if (!user || !selectedId) return
+    if (!user || !selectedId || readRoute().selectedId !== selectedId) return
+    const request = ++detailRequest.current
+    const current = () => request === detailRequest.current && readRoute().selectedId === selectedId
+    setDetailError(null)
     try {
-      setDetail(await api.feed(selectedId))
+      const result = await api.feed(selectedId)
+      if (current()) setDetail(result)
     } catch (error) {
+      if (!current()) return
       if (error instanceof UnauthorizedError) handleUnauthorized()
-      else setNotice({ kind: 'error', text: describeError(error) })
+      else setDetailError(describeError(error))
     }
   }, [user, selectedId, handleUnauthorized])
 
@@ -330,11 +367,11 @@ export function PanelApp() {
   }, [user, feeds])
 
   useEffect(() => {
-    if (user?.role === 'admin') api.domain().then(() => setCanOpenDomain(true), () => setCanOpenDomain(false))
-  }, [user])
-
-  useEffect(() => {
-    if (user) api.license().then(setLicense, () => setLicense(null))
+    if (user?.role !== 'admin') return
+    let current = true
+    api.domain().then(value => { if (current) setDomain(value) }, () => { if (current) setDomain(null) })
+    api.license().then(value => { if (current) setLicense(value) }, () => { if (current) setLicense(null) })
+    return () => { current = false }
   }, [user])
 
   useEffect(() => {
@@ -344,31 +381,33 @@ export function PanelApp() {
   if (user === undefined) return <main className="login"><p role="status" className="muted">{t('Loading…')}</p></main>
   if (user === null) return <Login onSignedIn={() => void loadUser()} notice={loginNotice} />
   // The rider screen, on this city's published data and with this session; it brings its own full-screen map.
-  if (showingPreview) return <App />
+  if (showingPreview) return <App noPublication={user.role === 'admin' && feeds !== null && !feeds.some(feed => feed.published)} />
 
-  async function act(kind: NonNullable<typeof busy>, action: () => Promise<string>) {
+  async function act(kind: NonNullable<typeof busy>, action: () => Promise<string | Notice>) {
+    const stillHere = () => kind === 'publish' || readRoute().selectedId === selectedId
     setBusy(kind)
     setNotice(null)
     try {
-      setNotice({ kind: 'ok', text: await action() })
+      const result = await action()
+      if (stillHere()) setNotice(typeof result === 'string' ? { kind: 'ok', text: result } : result)
       await refresh()
-      await refreshDetail()
+      if (stillHere()) await refreshDetail()
     } catch (error) {
       if (error instanceof UnauthorizedError) handleUnauthorized()
-      else setNotice({ kind: 'error', text: describeError(error) })
+      else if (stillHere()) setNotice({ kind: 'error', text: describeError(error) })
     } finally {
+      if (stillHere() && kind !== 'publish') document.querySelector('.workspace')?.scrollTo(0, 0)
       setBusy(null)
     }
   }
 
   function moveTab(event: KeyboardEvent) {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (!step) return
-    const next = TABS[(TABS.findIndex((item) => item.id === (tab === 'trips' ? 'status' : tab)) + step + TABS.length) % TABS.length]
-    void leaveUnsaved(confirm, () => {
-      showTab(next.id)
-      document.getElementById(`tab-${next.id}`)?.focus()
-    })
+    if (!step && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    const current = TABS.findIndex((item) => item.id === tab)
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (current + step + TABS.length) % TABS.length
+    showTab(TABS[index].id)
   }
 
   function publish() {
@@ -386,9 +425,23 @@ export function PanelApp() {
   }
 
   /** Switches a feed's tab and keeps it in the address, without a new history entry or a reload of the feed. */
-  function showTab(next: Tab) {
-    setTab(next)
-    if (selectedId && next !== 'trips') window.history.replaceState(null, '', `#feed/${selectedId}${next === 'lines' ? '' : `/${next}`}`)
+  function showTab(next: Tab, origin: TripOrigin = null) {
+    if (next === tab || !selectedId) return
+    // Cancelling a tab click should put the keyboard back on the selected tab.
+    if (hasUnsaved() && document.activeElement?.getAttribute('role') === 'tab') {
+      document.getElementById(`tab-${tab}`)?.focus({ preventScroll: true })
+    }
+    void leaveUnsaved(confirm, () => {
+      setTripOrigin(origin)
+      setTab(next)
+      setNotice(null)
+      window.history.replaceState(null, '', `#feed/${selectedId}${next === 'lines' ? '' : `/${next}`}`)
+      requestAnimationFrame(() => {
+        document.querySelector('.workspace')?.scrollTo(0, 0)
+        const control = document.getElementById(`tab-${next}`) ?? document.getElementById('section-select')
+        control?.focus({ preventScroll: true })
+      })
+    })
   }
 
   /** Saved edits wait as a draft on the server, so signing out loses nothing; the user is told so before going. */
@@ -414,10 +467,18 @@ export function PanelApp() {
   }
 
   async function dropCorrections() {
-    const yes = await confirm({ title: t('Undo all changes?'), body: t('The {editCount} changes made to this data are deleted for good and it goes back to the source file. Extended dates, added lines and corrected stops go too; this cannot be undone. Riders keep seeing the current version until you publish.', { editCount: detail!.editCount }), action: t('Undo'), danger: true })
+    const yes = await confirm({
+      title: t('Undo all changes?'),
+      body: detail!.editCount === 0
+        ? t('Check the source file again and return to the original data?')
+        : t('The {editCount} changes made to this data are deleted for good and it goes back to the source file. Extended dates, added lines and corrected stops go too; this cannot be undone. Riders keep seeing the current version until you publish.', { editCount: detail!.editCount }),
+      action: t('Undo'),
+      danger: true,
+    })
     if (!yes) return
     void act('drop', async () => {
       await api.dropCorrections(selectedId!)
+      if (readRoute().selectedId === selectedId) setAgencyRevision((value) => value + 1)
       return t('Changes undone, the data is back to its source file. Riders will see it once published.')
     })
   }
@@ -425,48 +486,26 @@ export function PanelApp() {
   const feed = detail?.feed
   const unpublished = feeds?.filter((item) => item.unpublished) ?? []
   const health = feed ? feedHealth(feed) : null
-  const errorFindings = detail?.findings.filter((finding) => finding.severity === 'ERROR') ?? []
-  const otherFindings = detail?.findings.filter((finding) => finding.severity !== 'ERROR') ?? []
+  const scopedLine = tripOrigin && tripOrigin !== 'status' ? tripOrigin : null
+  const showSetup = tab === 'lines' || tab === 'stops'
   const changed = () => {
     void refresh()
     void refreshDetail()
   }
-  const brokenTripsFound = detail?.findings.some((finding) => ['foreign_key_violation', 'unusable_trip', 'unused_trip'].includes(finding.code))
-  const timeProblemsFound = detail?.findings.some((finding) => TIME_FINDINGS.includes(finding.code))
   // The license screen is only for admins, and only where a license is required.
   const canOpenLicense = user.role === 'admin' && license?.required === true
-  const showingLicense = licenseRoute && canOpenLicense
-  const showingDomain = domainRoute && canOpenDomain
-  const showingUpdates = updatesRoute && user.role === 'admin'
-  const showingHome = !showingUsers && !showingLicense && !showingDomain && !showingUpdates && !selectedId
-
-  const findingCard = (finding: AdminFinding) => (
-    <li key={finding.code} className={`finding ${finding.severity === 'ERROR' ? 'finding-error' : ''}`}>
-      <span className="finding-head">
-        <span className="muted">{t('{v0} record|{v0} records', { v0: finding.count.toLocaleString(locale()) })}</span>
-      </span>
-      <p>{serverText(finding.explanation)}</p>
-      {detail!.hasFile && TIME_FINDINGS.includes(finding.code) && (
-        <button
-          type="button"
-          className="secondary finding-action"
-          onClick={() => {
-            setOnlyProblemTrips(true)
-            setTab('trips')
-          }}
-        >{t('Show trips with problems')}</button>
-      )}
-      <details>
-        <summary>{t('Technical details')}</summary>
-        <code>{finding.code}</code>
-        <pre>{finding.samples}</pre>
-      </details>
-    </li>
+  const settings = user.role === 'admin' ? settingsRoute : null
+  const active = selectedId ? `feed/${selectedId}` : showingPublications ? 'publishing' : settings ? 'settings' : ''
+  const showingHome = active === ''
+  const navigation = (
+    <PanelNavigation user={user} feeds={feeds} active={active}
+      onAdd={() => setAddingFeed(true)} onPassword={() => setChangingPassword(true)}
+      onLogout={() => void leaveUnsaved(confirm, () => void logOut())} />
   )
 
   return (
     <div className="panel-page">
-      <button type="button" className="skip-link" onClick={() => document.getElementById('page-title')?.focus()}>{t('Skip to main content')}</button>
+      <button type="button" className="skip-link" onClick={() => document.getElementById('main-content')?.focus()}>{t('Skip to main content')}</button>
       {dialog}
       {publishReview && (
         <PublishImpactModal
@@ -479,99 +518,32 @@ export function PanelApp() {
       {addingFeed && <AddFeedForm api={api} onClose={() => setAddingFeed(false)} onUnauthorized={() => signedOut()} onAdded={(added) => { setAddingFeed(false); void refresh(); window.location.hash = `feed/${added.id}` }} />}
       {changingPassword && <PasswordForm onDone={() => signedOut(t('Your password changed. Sign in with the new one.'))} onCancel={() => setChangingPassword(false)} />}
 
-      <aside className="side">
-        <div className="brand">
-          <Logo />
-          <div>
-            <h1>Transitloom</h1>
-            <p>{t('Data Panel')}</p>
-          </div>
-        </div>
-
-        <nav aria-label={t('Panel')} className="side-nav">
-          <a href="#" className={`nav-item ${showingHome ? 'selected' : ''}`} aria-current={showingHome ? 'page' : undefined}>
-            <LayoutDashboard size={18} aria-hidden="true" />
-            <span>{t('Overview')}</span>
-          </a>
-          <a href="#preview" className="nav-item">
-            <MapIcon size={18} aria-hidden="true" />
-            <span>{t('Route preview')}</span>
-          </a>
-          <p className="nav-title">{t('Agencies')}</p>
-          {feeds === null && notice?.kind !== 'error' && <p role="status" className="muted nav-note">{t('Loading…')}</p>}
-          {feeds?.length === 0 && <p className="muted nav-note">{t('No agencies yet.')}</p>}
-          {feeds?.map((item) => {
-            const state = feedHealth(item)
-            return (
-              <a key={item.id} href={`#feed/${item.id}`} className={`nav-item ${item.id === selectedId ? 'selected' : ''}`} aria-current={item.id === selectedId ? 'page' : undefined} title={state.label}>
-                <span className={`nav-dot dot-${state.tone}`} aria-hidden="true" />
-                <span className="nav-label">{item.name}</span>
-                <span className="visually-hidden">: {state.label}</span>
-                {item.unpublished && <span className="nav-pending" title={t('Unpublished changes')}>{t('Draft')}</span>}
-              </a>
-            )
-          })}
-          {user.role === 'admin' && (
-            <>
-              <button type="button" className="nav-item" onClick={() => setAddingFeed(true)}>
-                <Plus size={18} aria-hidden="true" />
-                <span>{t('Add agency')}</span>
-              </button>
-              <p className="nav-title">{t('Administration')}</p>
-              <a href="#users" className={`nav-item ${showingUsers ? 'selected' : ''}`} aria-current={showingUsers ? 'page' : undefined}>
-                <Users size={18} aria-hidden="true" />
-                <span>{t('Users')}</span>
-              </a>
-              {canOpenDomain && (
-                <a href="#domain" className={`nav-item ${showingDomain ? 'selected' : ''}`} aria-current={showingDomain ? 'page' : undefined}>
-                  <Globe size={18} aria-hidden="true" />
-                  <span>{t('Domain')}</span>
-                </a>
-              )}
-              <a href="#updates" className={`nav-item ${showingUpdates ? 'selected' : ''}`} aria-current={showingUpdates ? 'page' : undefined}>
-                <Download size={18} aria-hidden="true" />
-                <span>{t('Updates')}</span>
-              </a>
-              {canOpenLicense && (
-                <a href="#license" className={`nav-item ${showingLicense ? 'selected' : ''}`} aria-current={showingLicense ? 'page' : undefined}>
-                  <ShieldCheck size={18} aria-hidden="true" />
-                  <span>{t('License')}</span>
-                </a>
-              )}
-            </>
-          )}
-        </nav>
-
-        <div className="side-user">
-          <span className="avatar" aria-hidden="true">{user.email.charAt(0).toLocaleUpperCase('tr-TR')}</span>
-          <p className="side-email">{user.email}<span className="side-role">{t(ROLES[user.role] ?? user.role)}</span></p>
-          <button type="button" className="icon-button" aria-label={t('Change password')} title={t('Change password')} onClick={() => setChangingPassword(true)}><KeyRound size={18} aria-hidden="true" /></button>
-          <button type="button" className="icon-button" aria-label={t('Sign out')} title={t('Sign out')} onClick={() => void leaveUnsaved(confirm, () => void logOut())}><LogOut size={18} aria-hidden="true" /></button>
-        </div>
-      </aside>
-
+      {!compact && navigation}
       <div className="workspace">
         <header className="topbar">
+          {compact && <NavigationDrawer>{navigation}</NavigationDrawer>}
           <div id="page-title" className="feed-title" tabIndex={-1}>
+            {user.cityName && (
+              <a href="#" className="city-link" title={user.cityName}><MapPin size={16} aria-hidden="true" /><span>{user.cityName}</span><ChevronRight size={15} aria-hidden="true" /></a>
+            )}
+            {showingPublications && <h2>{t('Publications')}</h2>}
             {showingHome && <h2>{t('Overview')}</h2>}
-            {showingUsers && <h2>{t('Users')}</h2>}
-            {showingDomain && <h2>{t('Domain')}</h2>}
-            {showingUpdates && <h2>{t('Updates')}</h2>}
-            {showingLicense && <h2>{t('License')}</h2>}
+            {settings && <h2>{t('Settings')}</h2>}
             {selectedId && (feed ? (
               <>
-                <h2>{feed.name}</h2>
+                <h2 title={feed.name}>{feed.name}</h2>
                 <HealthPill health={health!} />
               </>
-            ) : <h2>{t('Loading…')}</h2>)}
+            ) : <h2>{feeds?.find(item => item.id === selectedId)?.name ?? (detailError ? t('Agency') : t('Loading…'))}</h2>)}
           </div>
           <div className="topbar-actions">
-            {user.role === 'admin' && !showingHome && unpublished.length > 0 && (
+            {user.role === 'admin' && !showingHome && !showingPublications && unpublished.length > 0 && (
               <button type="button" className="primary" disabled={busy !== null} onClick={() => void publish()}>
                 {busy === 'publish' ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Rocket size={16} aria-hidden="true" />}
-                {busy === 'publish' ? t('Publishing…') : t('Publish the changes')}
+                {busy === 'publish' ? t('Publishing…') : compact ? t('Publish') : t('Publish the changes')}
               </button>
             )}
+            {!compact && <time className="panel-today">{new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date())}</time>}
             <Preferences />
           </div>
         </header>
@@ -589,13 +561,19 @@ export function PanelApp() {
           </p>
         )}
 
-        <main className="feed-main">
-          {showingUsers && <UsersScreen api={api} feeds={feeds ?? []} canOpenLicense={canOpenLicense} onUnauthorized={handleUnauthorized} />}
-          {showingDomain && <DomainScreen api={api} onUnauthorized={handleUnauthorized} />}
-          {showingUpdates && <UpdatesScreen api={api} onUnauthorized={handleUnauthorized} />}
-          {showingLicense && license && <LicenseScreen api={api} license={license} onChanged={setLicense} onUnauthorized={handleUnauthorized} />}
-          {showingHome && feeds && (
+        <main id="main-content" className="feed-main" tabIndex={-1}>
+          {feedsError && <LoadError message={feedsError} retry={refresh} />}
+          {selectedId && detailError && <LoadError message={detailError} retry={refreshDetail} />}
+          {settings && (
+            <SettingsScreen active={settings} api={api} feeds={feeds ?? []} email={user.email} license={license} domain={domain}
+              onPassword={() => setChangingPassword(true)} onLicense={setLicense} onDomain={setDomain} onUnauthorized={handleUnauthorized} />
+          )}
+          {(showingHome || showingPublications) && !feeds && !feedsError && <p role="status" className="muted">{t('Loading…')}</p>}
+          {(showingHome || showingPublications) && feeds && (
             <Overview
+              publishingPage={showingPublications}
+              canOpenDomain={domain !== null}
+              onAdd={() => setAddingFeed(true)}
               api={api}
               feeds={feeds}
               alerts={alerts}
@@ -614,142 +592,93 @@ export function PanelApp() {
               onRollback={() => void rollback()}
             />
           )}
-          {selectedId && !detail && <p role="status" className="muted">{t('Loading…')}</p>}
+          {selectedId && !detail && !detailError && <p role="status" className="muted">{t('Loading…')}</p>}
           {selectedId && detail && feed && (
             <>
               {feed.unpublished && tab !== 'history' && (
-                <div className="draft-note">
-                  <span>{user.role === 'admin'
-                    ? t('This agency has changes waiting in the draft: they are saved, but riders will not see them until they are published.')
-                    : t('This agency has changes waiting in the draft: they are saved, but riders will not see them until your city admin publishes.')}</span>
-                  <button type="button" className="secondary" onClick={() => void leaveUnsaved(confirm, () => showTab('history'))}><History size={16} aria-hidden="true" />{t('See the draft')}</button>
+                <div className="quality-draft">
+                  <span>{t('Unpublished changes')}</span>
+                  <button type="button" className="secondary" onClick={() => showTab('history')}><History size={16} aria-hidden="true" />{t('See the draft')}</button>
                 </div>
               )}
-              {health!.action && health!.action.tab !== tab && (
+              {showSetup && health!.action && health!.action.tab !== tab && (
                 <div className={`next-step next-step-${health!.tone}`}>
                   <span><strong>{health!.label}.</strong> {health!.hint}</span>
-                  <button type="button" className="secondary" onClick={() => void leaveUnsaved(confirm, () => showTab(health!.action!.tab))}>{health!.action.label}</button>
+                  <button type="button" className="secondary" onClick={() => showTab(health!.action!.tab)}>{health!.action.label}</button>
                 </div>
               )}
-              {detail.hasFile && !feed.published && (feed.status === null || feed.corrected) && <StartGuide api={api} feedId={selectedId} revision={detail} onOpen={showTab} />}
+              {showSetup && detail.hasFile && !feed.published && (feed.status === null || feed.corrected) && <StartGuide api={api} feedId={selectedId} revision={detail} onOpen={showTab} />}
 
-              <div role="tablist" aria-label={t('Data sections')} className="tabs" onKeyDown={moveTab}>
-                {TABS.map((item) => (
-                  <button key={item.id} id={`tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls="tab-panel" tabIndex={tab === item.id || (tab === 'trips' && item.id === 'status') ? 0 : -1} className={`tab ${tab === item.id || (tab === 'trips' && item.id === 'status') ? 'selected' : ''}`} onClick={() => void leaveUnsaved(confirm, () => showTab(item.id))}>
-                    <item.icon size={16} aria-hidden="true" />
-                    {t(item.label)}
-                    {item.id === 'status' && errorFindings.length > 0 && <span className="tab-count">{errorFindings.length}<span className="visually-hidden">{' '}{t('problems')}</span></span>}
-                  </button>
-                ))}
-              </div>
+              {compact ? (
+                <label className="field section-picker">
+                  <span>{t('Data sections')}</span>
+                  <select id="section-select" value={tab} onChange={(event) => showTab(event.target.value as Tab)}>
+                    {TABS.map((item) => <option key={item.id} value={item.id}>{t(item.label)}{item.id === 'status' && feed.errors > 0 ? ` (${feed.errors.toLocaleString(locale())})` : ''}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <div role="tablist" aria-label={t('Data sections')} className="tabs" onKeyDown={moveTab}>
+                  {TABS.map((item) => (
+                    <button key={item.id} id={`tab-${item.id}`} type="button" role="tab" aria-selected={tab === item.id} aria-controls="tab-panel" tabIndex={tab === item.id ? 0 : -1} className={`tab ${tab === item.id ? 'selected' : ''}`} onClick={() => showTab(item.id)}>
+                      <item.icon size={16} aria-hidden="true" />
+                      {t(item.label)}
+                      {item.id === 'status' && feed.errors > 0 && <span className="tab-count">{feed.errors.toLocaleString(locale())}<span className="visually-hidden">{' '}{t('problems')}</span></span>}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab === 'trips' ? 'status' : tab}`}>
+              <div id="tab-panel" role={compact ? undefined : "tabpanel"} aria-labelledby={compact ? undefined : `tab-${tab}`}>
               {tab === 'status' && (
-                <section aria-label={t('Check')} className="status-section">
-                  {feed.status === 'accepted' && <p className="banner form-ok flush"><CircleCheck size={16} aria-hidden="true" /><span>{t('Passed the last check. {hint}', { hint: health!.hint })}</span></p>}
-                  {feed.status !== 'accepted' && (feed.status !== null && feed.rejectionText
-                    ? <p className="banner form-error flush"><CircleAlert size={16} aria-hidden="true" /><span>{serverText(feed.rejectionText)}</span></p>
-                    : <p className="next-step next-step-idle"><span>{health!.hint}</span></p>)}
-
-                  <dl className="facts">
-                    {(feed.serviceStart || feed.serviceEnd) && <div><dt>{t('Validity')}</dt><dd>{formatDate(feed.serviceStart)} – {formatDate(feed.serviceEnd)}</dd></div>}
-                    <div><dt>{t('Last check')}</dt><dd>{formatDate(feed.checkedFor)}</dd></div>
-                  </dl>
-
-                  {detail.hasFile && <AgencyForm key={selectedId} api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
-
-                  {!detail.hasFile && <p className="notice">{t('The source link has not yet given a readable file. You can start the data from scratch in the Lines tab.')}</p>}
-
-                  {detail.hasFile && (
-                    <>
-                      {feed.corrected && <p className="notice">{t('Changes and repairs made in the panel are re-applied automatically when new data arrives from the source. Undoing the changes returns it to the source.')}</p>}
-                      {(brokenTripsFound || detail.removesBrokenTrips) && (
-                        <label className="repair">
-                          <input
-                            type="checkbox"
-                            checked={detail.removesBrokenTrips}
-                            disabled={busy !== null}
-                            onChange={(event) => {
-                              const remove = event.target.checked
-                              void act('repair', async () => {
-                                await api.saveRepairs(selectedId!, { removeBrokenTrips: remove })
-                                return t('Saved. Riders will see it once published.')
-                              })
-                            }}
-                          />
-                          <span>{t('Remove broken trip records: trips with fewer than two known stops or without a known line or calendar, and stop times at stops that do not exist')}</span>
-                        </label>
-                      )}
-                      {(timeProblemsFound || detail.fixesStopTimes) && (
-                        <label className="repair">
-                          <input
-                            type="checkbox"
-                            checked={detail.fixesStopTimes}
-                            disabled={busy !== null}
-                            onChange={(event) => {
-                              const fix = event.target.checked
-                              void act('repair', async () => {
-                                await api.saveRepairs(selectedId!, { fixStopTimes: fix })
-                                return t('Saved. Riders will see it once published.')
-                              })
-                            }}
-                          />
-                          <span>{t('Fix backward or incomplete stop times: fill a missing arrival or departure time and move backward times forward')}</span>
-                        </label>
-                      )}
-                      <div className="card-actions">
-                        {user.role !== 'admin' && (
-                          <button type="button" className="primary" disabled={busy !== null} onClick={() => void act('check', async () => {
-                            const result = await api.check(selectedId!)
-                            return result.status === 'accepted' ? t('Check complete: the data is fine. Tell the city administrator to publish it.') : t('Check complete: the data is still rejected, see the findings below. The last good published data did not change.')
-                          })}>
-                            {busy === 'check' && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-                            {busy === 'check' ? t('Checking…') : t('Check the changes')}
-                          </button>
-                        )}
-                        {(detail.editCount > 0 || feed.corrected) && (
-                          <button type="button" className="secondary danger" disabled={busy !== null} onClick={() => void dropCorrections()}>
-                            {busy === 'drop' ? t('Undoing…') : t('Undo all changes ({editCount})', { editCount: detail.editCount })}
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-
-                  {errorFindings.length > 0 && (
-                    <>
-                      <h3>{t('To be fixed')}</h3>
-                      <p className="muted">{t('These are errors in the file the agency sent; the data cannot be published like this. Fix the ones about the agency\'s details above, and the repair options above clear broken trip records and stop-time order errors automatically. For the rest, pass each finding\'s "Technical details" to whoever prepares the file.')}</p>
-                      <ul className="findings">{errorFindings.map(findingCard)}</ul>
-                    </>
-                  )}
-                  {otherFindings.length > 0 && (
-                    <details className="more-findings">
-                      <summary>{t('{length} kind of warning · does not block publishing|{length} kinds of warning · do not block publishing', { length: otherFindings.length })}</summary>
-                      <ul className="findings">{otherFindings.map(findingCard)}</ul>
-                    </details>
-                  )}
-                </section>
+                <QualityScreen
+                  key={selectedId}
+                  api={api}
+                  detail={detail}
+                  busy={busy}
+                  onUnauthorized={handleUnauthorized}
+                  agencyForm={<AgencyForm key={agencyRevision} api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
+                  onDrop={() => void dropCorrections()}
+                  onOpen={(next) => showTab(next, next === 'trips' ? 'status' : null)}
+                  onCheck={() => void act('check', async () => {
+                    const result = await api.check(selectedId)
+                    return result.status === 'accepted'
+                      ? t('Check complete. No blocking errors found.')
+                      : { kind: 'error', text: t('Check complete. Publishing is still blocked. Review the results below.') }
+                  })}
+                  onRepair={(change) => void act('repair', async () => {
+                    await api.saveRepairs(selectedId, change)
+                    return t('Repair setting saved to the draft. Check the changes to update the results.')
+                  })}
+                />
               )}
-
-              {tab === 'lines' && <LinesEditor key={selectedId} api={api} feedId={selectedId} hasFile={detail.hasFile} onChanged={changed} onUnauthorized={handleUnauthorized} />}
-              {tab === 'live' && <RealtimeEditor key={selectedId} api={api} feedId={selectedId} initialUrl={detail.realtimeUrl} onChanged={changed} onUnauthorized={handleUnauthorized} />}
-              {tab === 'dates' && <ServicesEditor api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
-              {tab === 'trips' && (
-                <div className="editor-list">
-                  <div><button type="button" className="secondary" onClick={() => void leaveUnsaved(confirm, () => showTab('status'))}><ArrowLeft size={16} aria-hidden="true" />{t('Back to the check')}</button></div>
-                  <TripsEditor
-                    key={selectedId}
-                    api={api}
-                    feedId={selectedId}
-                    onlyProblems={onlyProblemTrips}
-                    onOnlyProblemsChange={setOnlyProblemTrips}
-                    onChanged={changed}
-                    onUnauthorized={handleUnauthorized}
-                  />
+              {(tab === 'lines' || scopedLine) && (
+                <div hidden={tab !== 'lines'}>
+                  <LinesEditor key={selectedId} api={api} feedId={selectedId} active={tab === 'lines'} hasFile={detail.hasFile}
+                    onTrips={(line) => showTab('trips', { id: line.id, name: lineTitle(line) })}
+                    onChanged={changed} onUnauthorized={handleUnauthorized} />
                 </div>
               )}
-              {tab === 'stops' && <StopsEditor api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
+              {tab === 'live' && <RealtimeEditor key={selectedId} api={api} feedId={selectedId} initialUrl={detail.realtimeUrl} onChanged={changed} onUnauthorized={handleUnauthorized} />}
+              {detail.hasFile && tab === 'dates' && <ServicesEditor key={selectedId} api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
+              {detail.hasFile && tab === 'trips' && (
+                <TripsEditor
+                  key={scopedLine?.id ?? selectedId}
+                  api={api}
+                  feedId={selectedId}
+                  line={scopedLine}
+                  fromCheck={tripOrigin === 'status'}
+                  onBack={tripOrigin ? () => showTab(scopedLine ? 'lines' : 'status') : undefined}
+                  onChanged={changed}
+                  onUnauthorized={handleUnauthorized}
+                />
+              )}
+              {detail.hasFile && tab === 'stops' && <StopsEditor key={selectedId} api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
+              {!detail.hasFile && (tab === 'dates' || tab === 'trips' || tab === 'stops') && (
+                <div className="stop-placeholder">
+                  <p>{t('This agency has no readable file. You can enter its lines by hand here.')}</p>
+                  <button type="button" className="secondary" onClick={() => showTab('lines')}>{t('Open lines')}</button>
+                </div>
+              )}
               {tab === 'history' && <HistoryList key={selectedId} api={api} feedId={selectedId} unpublished={feed.unpublished} canOpenLicense={canOpenLicense} onUnauthorized={handleUnauthorized} />}
               </div>
             </>

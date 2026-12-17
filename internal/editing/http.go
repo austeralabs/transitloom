@@ -105,6 +105,7 @@ func (m *Module) Routes(mux *http.ServeMux, requireUser httpx.Middleware, deps P
 	feed("GET /admin/v1/feeds/{feedID}/trips/{tripID}", p.getTrip)
 	feed("PUT /admin/v1/feeds/{feedID}/trips/{tripID}/stop-times", p.saveStopTimes)
 	feed("PUT /admin/v1/feeds/{feedID}/trips/{tripID}/removal", p.saveTripRemoval)
+	feed("GET /admin/v1/feeds/{feedID}/repairs/preview", p.previewRepair)
 	feed("PUT /admin/v1/feeds/{feedID}/repairs", p.saveRepairs)
 	feed("PUT /admin/v1/feeds/{feedID}/realtime", p.saveRealtime)
 	feed("GET /admin/v1/feeds/{feedID}/service-alerts", p.listServiceAlerts)

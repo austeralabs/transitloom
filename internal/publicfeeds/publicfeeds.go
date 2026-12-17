@@ -217,6 +217,7 @@ type vehicleInput struct {
 	Bearing    *float32   `json:"bearing"`
 	SpeedKmh   *float32   `json:"speedKmh"`
 	RecordedAt *time.Time `json:"recordedAt"`
+	Timestamp  *time.Time `json:"timestamp"` // Earlier documentation used this name.
 }
 
 type vehicleResult struct {
@@ -257,6 +258,9 @@ func (m *Module) pushVehicles(w http.ResponseWriter, r *http.Request) {
 		if v.Latitude == nil || v.Longitude == nil {
 			httpx.BadRequest(w, "Each vehicle position needs a latitude and a longitude.")
 			return
+		}
+		if v.RecordedAt == nil {
+			v.RecordedAt = v.Timestamp
 		}
 		reports = append(reports, realtime.VehicleReport{
 			ID: v.ID, Latitude: *v.Latitude, Longitude: *v.Longitude, Line: v.Line, TripID: v.TripID,

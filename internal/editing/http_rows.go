@@ -709,14 +709,16 @@ func (p *panel) listTrips(w http.ResponseWriter, r *http.Request, _ *auth.User, 
 	problemTrips := 0
 	matches := make([]TripSummary, 0, len(summaries))
 	for _, trip := range summaries {
-		if trip.ProblemCount > 0 {
-			problemTrips++
-		}
-		if onlyProblems && trip.ProblemCount == 0 || routeID != "" && trip.RouteID != routeID {
+		if routeID != "" && trip.RouteID != routeID {
 			continue
 		}
 		if text != "" && !(containsFold(trip.ID, text) || containsTurkish(routeSearch[trip.RouteID], text) ||
 			(trip.Headsign != nil && containsTurkish(*trip.Headsign, text))) {
+			continue
+		}
+		if trip.ProblemCount > 0 {
+			problemTrips++
+		} else if onlyProblems {
 			continue
 		}
 		matches = append(matches, trip)

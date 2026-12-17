@@ -1,10 +1,11 @@
 import { t, msg } from '../i18n'
-import { Plus, X } from 'lucide-react'
+import { ArrowLeft, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fromDateInput, toLocalInput } from '../format'
 import { AdminError, UnauthorizedError, type AdminApi, type TimeBand } from './adminApi'
 import { StopPicker, type PickedStop } from './StopPicker'
-import { useLeaveWarning } from './useLeaveWarning'
+import { useConfirm } from './Dialog'
+import { leaveUnsaved, useLeaveWarning } from './useLeaveWarning'
 
 export const ROUTE_TYPES = [
   { value: 3, label: msg('Bus') },
@@ -80,8 +81,8 @@ export function BandFields({ bands, onChange }: { bands: BandDraft[]; onChange: 
     <div className="bands">
       {bands.map((band, index) => (
         <div key={index} className="band">
-          <label className="field"><span>{t('First trip')}</span><input value={band.from} inputMode="numeric" placeholder="06:00" required pattern={CLOCK} title={t('Write the time as HH:MM, for example 06:30.')} onChange={(event) => update(index, { from: event.target.value })} /></label>
-          <label className="field"><span>{t('Last trip')}</span><input value={band.to} inputMode="numeric" placeholder="23:00" pattern={CLOCK} title={t('Write the time as HH:MM, for example 23:00.')} onChange={(event) => update(index, { to: event.target.value })} /></label>
+          <label className="field"><span>{t('First trip')}</span><input value={band.from} placeholder="06:00" required pattern={CLOCK} title={t('Write the time as HH:MM, for example 06:30.')} onChange={(event) => update(index, { from: event.target.value })} /></label>
+          <label className="field"><span>{t('Last trip')}</span><input value={band.to} placeholder="23:00" pattern={CLOCK} title={t('Write the time as HH:MM, for example 23:00.')} onChange={(event) => update(index, { to: event.target.value })} /></label>
           <label className="field"><span>{t('Every how many minutes')}</span><input type="number" value={band.every} min={1} max={720} step={1} placeholder={t('Single trip')} onChange={(event) => update(index, { every: event.target.value })} /></label>
           <button type="button" className="icon-button" aria-label={t('Remove time range {v0}', { v0: index + 1 })} onClick={() => onChange(bands.filter((_, i) => i !== index))}><X size={16} aria-hidden="true" /></button>
         </div>
@@ -107,7 +108,11 @@ export function LineForm({ api, feedId, onCancel, onCreated, onUnauthorized }: P
   const [schedules, setSchedules] = useState<ScheduleDraft[]>(() => [newDraft(0)])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  useLeaveWarning(!busy && (shortName !== '' || longName !== '' || stops.length > 0))
+  const { confirm, dialog } = useConfirm()
+  const [initialSchedules] = useState(schedules)
+  useLeaveWarning(!busy && (shortName !== '' || longName !== '' || stops.length > 0 || type !== 3 ||
+    minutes !== '30' || !bothDirections || ring || carriesCars || approximate || schedules !== initialSchedules))
+  const cancel = () => void leaveUnsaved(confirm, onCancel)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -136,7 +141,12 @@ export function LineForm({ api, feedId, onCancel, onCreated, onUnauthorized }: P
   }
 
   return (
-    <form className="line-form" onSubmit={submit}>
+    <form className="line-form transit-screen" onSubmit={submit}>
+      {dialog}
+      <div className="transit-header">
+        <h2>{t('Add a new line')}</h2>
+        <button type="button" className="secondary" disabled={busy} onClick={cancel}><ArrowLeft size={16} aria-hidden="true" />{t('Back to lines')}</button>
+      </div>
       <section className="editor-card">
         <h3><span className="step-number">1</span>{t('Line name')}</h3>
         <div className="form-row">
@@ -182,7 +192,7 @@ export function LineForm({ api, feedId, onCancel, onCreated, onUnauthorized }: P
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="card-actions">
         <button type="submit" className="primary" disabled={busy}>{busy ? t('Saving…') : t('Save the line')}</button>
-        <button type="button" className="secondary" onClick={onCancel}>{t('Cancel')}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={cancel}>{t('Cancel')}</button>
       </div>
     </form>
   )
