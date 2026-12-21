@@ -1,14 +1,14 @@
 {
   "source": "MobilityData Mobility Database",
   "sourceUrl": "https://mobilitydatabase.org/",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-21",
   "countries": [
     {
       "code": "US",
-      "gtfsFeeds": 1733,
-      "realtimeFeeds": 822,
-      "activeGtfs": 932,
-      "inactiveGtfs": 801,
+      "gtfsFeeds": 1734,
+      "realtimeFeeds": 825,
+      "activeGtfs": 935,
+      "inactiveGtfs": 799,
       "providerCount": 1473,
       "sampleCities": [
         "Portland",
@@ -18,15 +18,15 @@
         "Avalon",
         "San Diego County"
       ],
-      "lat": 39.06,
-      "lon": -96.95
+      "lat": 39.04,
+      "lon": -96.94
     },
     {
       "code": "FR",
       "gtfsFeeds": 800,
       "realtimeFeeds": 422,
-      "activeGtfs": 509,
-      "inactiveGtfs": 291,
+      "activeGtfs": 512,
+      "inactiveGtfs": 288,
       "providerCount": 346,
       "sampleCities": [
         "Rumilly",
@@ -36,15 +36,15 @@
         "Auxerre",
         "Vannes"
       ],
-      "lat": 46.28,
+      "lat": 46.34,
       "lon": 3.15
     },
     {
       "code": "JP",
       "gtfsFeeds": 666,
       "realtimeFeeds": 183,
-      "activeGtfs": 597,
-      "inactiveGtfs": 69,
+      "activeGtfs": 598,
+      "inactiveGtfs": 68,
       "providerCount": 482,
       "sampleCities": [
         "Agematsu",
@@ -79,8 +79,8 @@
       "code": "ES",
       "gtfsFeeds": 193,
       "realtimeFeeds": 31,
-      "activeGtfs": 127,
-      "inactiveGtfs": 66,
+      "activeGtfs": 128,
+      "inactiveGtfs": 65,
       "providerCount": 180,
       "sampleCities": [
         "Santa Cruz de Tenerife",
@@ -95,11 +95,11 @@
     },
     {
       "code": "IT",
-      "gtfsFeeds": 174,
-      "realtimeFeeds": 47,
-      "activeGtfs": 103,
-      "inactiveGtfs": 71,
-      "providerCount": 169,
+      "gtfsFeeds": 191,
+      "realtimeFeeds": 81,
+      "activeGtfs": 121,
+      "inactiveGtfs": 70,
+      "providerCount": 202,
       "sampleCities": [
         "Rapallo",
         "Genoa",
@@ -108,8 +108,8 @@
         "Milan",
         "Venice"
       ],
-      "lat": 43.47,
-      "lon": 11.38
+      "lat": 43.33,
+      "lon": 11.46
     },
     {
       "code": "AU",
@@ -163,15 +163,15 @@
         "Donegal"
       ],
       "lat": 53.33,
-      "lon": -7.62
+      "lon": -7.63
     },
     {
       "code": "DE",
-      "gtfsFeeds": 60,
-      "realtimeFeeds": 3,
-      "activeGtfs": 34,
+      "gtfsFeeds": 62,
+      "realtimeFeeds": 5,
+      "activeGtfs": 36,
       "inactiveGtfs": 26,
-      "providerCount": 53,
+      "providerCount": 55,
       "sampleCities": [
         "Landkreis Ravensburg",
         "Landkreis Biberach",
@@ -180,8 +180,8 @@
         "Ulm",
         "Landkreis Freudenstadt"
       ],
-      "lat": 47.97,
-      "lon": 12.69
+      "lat": 48.01,
+      "lon": 12.57
     },
     {
       "code": "SE",
@@ -324,11 +324,11 @@
     },
     {
       "code": "BE",
-      "gtfsFeeds": 20,
+      "gtfsFeeds": 19,
       "realtimeFeeds": 13,
-      "activeGtfs": 12,
+      "activeGtfs": 11,
       "inactiveGtfs": 8,
-      "providerCount": 12,
+      "providerCount": 11,
       "sampleCities": [
         "Antwerp",
         "City of Brussels",
@@ -337,15 +337,15 @@
         "De Panne",
         "Péruwelz"
       ],
-      "lat": 50.23,
-      "lon": 5.51
+      "lat": 50.25,
+      "lon": 5.42
     },
     {
       "code": "BR",
       "gtfsFeeds": 19,
       "realtimeFeeds": 0,
-      "activeGtfs": 7,
-      "inactiveGtfs": 12,
+      "activeGtfs": 8,
+      "inactiveGtfs": 11,
       "providerCount": 12,
       "sampleCities": [
         "Metropolitan Region of Porto Alegre",
@@ -362,8 +362,8 @@
       "code": "HU",
       "gtfsFeeds": 18,
       "realtimeFeeds": 6,
-      "activeGtfs": 8,
-      "inactiveGtfs": 10,
+      "activeGtfs": 9,
+      "inactiveGtfs": 9,
       "providerCount": 17,
       "sampleCities": [
         "Pécs",
@@ -516,8 +516,8 @@
       "code": "CH",
       "gtfsFeeds": 10,
       "realtimeFeeds": 3,
-      "activeGtfs": 5,
-      "inactiveGtfs": 5,
+      "activeGtfs": 4,
+      "inactiveGtfs": 6,
       "providerCount": 7,
       "sampleCities": [
         "Interlaken-Oberhasli administrative district",
@@ -613,15 +613,15 @@
         "City of Belgrade",
         "City of Subotica"
       ],
-      "lat": 44.41,
-      "lon": 20.78
+      "lat": 44.66,
+      "lon": 20.66
     },
     {
       "code": "AT",
       "gtfsFeeds": 7,
       "realtimeFeeds": 3,
-      "activeGtfs": 2,
-      "inactiveGtfs": 5,
+      "activeGtfs": 3,
+      "inactiveGtfs": 4,
       "providerCount": 6,
       "sampleCities": [
         "Bezirk Amstetten",
