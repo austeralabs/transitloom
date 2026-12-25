@@ -430,7 +430,7 @@ func TestReportShowsLatestCheckOfEachFeedOfTheCity(t *testing.T) {
 	for _, want := range []string{
 		"# Test Belediyesi: GTFS data quality report",
 		"| bus | Rejected | " + today().Format(dateLayout) + " | 2026-01-01 – 2026-12-31 | 0 | 1 |",
-		"No trips are valid for the next 7 days.",
+		"The regular timetable does not cover all of the next 7 days.",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q:\n%s", want, report)

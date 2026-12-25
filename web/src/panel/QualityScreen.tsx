@@ -61,6 +61,20 @@ function Finding({ finding, onTrips }: { finding: AdminFinding; onTrips?: () => 
   )
 }
 
+export function RepairSummary({ kind, impact }: { kind: RepairKind; impact: RepairImpact }) {
+  return (
+    <>
+      <p>{kind === 'fixStopTimes' ? t('Correcting a time can move later stops forward too. The number of changed records may exceed the error count.') : t('The draft will exclude these trips and stop times.')}</p>
+      <dl className="facts repair-impact">
+        <div><dt>{kind === 'fixStopTimes' ? t('Trips affected') : t('Trips excluded')}</dt><dd>{impact.trips.toLocaleString(locale())}</dd></div>
+        <div><dt>{t('Stop time records')}</dt><dd>{impact.stopTimes.toLocaleString(locale())}</dd></div>
+      </dl>
+      {impact.emptiedLines.length > 0 && <p className="form-error">{t('Lines losing all trips: {lines}', { lines: impact.emptiedLines.join(', ') })}</p>}
+      <p className="muted">{t('This rule also applies to future files. Check the draft before publishing. Calendar dates will not change.')}</p>
+    </>
+  )
+}
+
 type Review = { kind: RepairKind; disabling: boolean; impact?: RepairImpact; failed?: boolean }
 
 function Repairs({ api, detail, busy, onUnauthorized, onRepair }: Pick<Props, 'api' | 'detail' | 'busy' | 'onUnauthorized' | 'onRepair'>) {
@@ -102,14 +116,7 @@ function Repairs({ api, detail, busy, onUnauthorized, onRepair }: Pick<Props, 'a
             : review.failed
               ? <p role="alert" className="form-error">{t('Could not calculate the impact. No changes were saved.')}</p>
               : review.impact
-                ? <>
-                    <p>{review.kind === 'fixStopTimes' ? t('Correcting a time can move later stops forward too. The number of changed records may exceed the error count.') : t('The draft will exclude these trips and stop times.')}</p>
-                    <dl className="facts repair-impact">
-                      <div><dt>{review.kind === 'fixStopTimes' ? t('Trips affected') : t('Trips excluded')}</dt><dd>{review.impact.trips.toLocaleString(locale())}</dd></div>
-                      <div><dt>{t('Stop time records')}</dt><dd>{review.impact.stopTimes.toLocaleString(locale())}</dd></div>
-                    </dl>
-                    <p className="muted">{t('This rule also applies to future files. Check the draft before publishing. Calendar dates will not change.')}</p>
-                  </>
+                ? <RepairSummary kind={review.kind} impact={review.impact} />
                 : <p role="status" className="muted">{t('Calculating the impact on trips and stop times…')}</p>}
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={() => setReview(null)}>{t('Cancel')}</button>
@@ -189,6 +196,16 @@ export function QualityScreen(props: Props) {
                 <p>{expired && serviceGap && <>{t('Calendar expired')}. </>}{serviceGap ? serverText(serviceGap.explanation) : t('Confirm the timetable with the agency before extending the dates.')}</p>
               </div>
               <button type="button" className="secondary" onClick={() => onOpen('dates')}>{t('Open calendar')}</button>
+            </div>
+          )}
+
+          {hasFile && detail.unreadFiles.length > 0 && (
+            <div className="quality-alert">
+              <FileWarning size={19} aria-hidden="true" />
+              <div>
+                <h3>{t('The check is incomplete')}</h3>
+                <p>{t('The validator could not read {files} and treated it as empty. It skipped the checks that need it, so the other counts and the dates are incomplete.', { files: detail.unreadFiles.join(', ') })}</p>
+              </div>
             </div>
           )}
 

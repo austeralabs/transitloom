@@ -284,11 +284,7 @@ func (m *Module) refreshMessages(ctx context.Context, r *Release, res RefreshRes
 			return nil, err
 		}
 		if latest != nil && latest.Status == feeds.Rejected && sameDay(latest.CheckedForDate, today) {
-			code := latest.RejectionCode
-			if code == "" {
-				code = feeds.RejectValidationFailed
-			}
-			messages = append(messages, fmt.Sprintf("%s: the source data was rejected. %s The last good data, if any, stays published.", f.Name, feeds.Explain(code)))
+			messages = append(messages, fmt.Sprintf("%s: the source data was rejected. %s The last good data, if any, stays published.", f.Name, latest.RejectionText()))
 		}
 	}
 

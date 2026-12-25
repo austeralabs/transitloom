@@ -50,7 +50,8 @@ const (
 	userAgent         = "Transitloom/1.0"
 	samplesPerFinding = 3
 	dateLayout        = "2006-01-02"
-	// The validator only warns about this, but such a feed gives riders no trips at all.
+	// The validator only warns when the regular timetable does not cover the next 7 days: it has ended, ends sooner or
+	// starts later. Such a feed is not published.
 	noServiceSoon = "trip_coverage_not_active_for_next7_days"
 )
 
@@ -81,6 +82,8 @@ type Finding struct {
 	Severity string          `json:"severity"`
 	Count    int             `json:"count"`
 	Samples  json.RawMessage `json:"samples"`
+	// UnreadFiles are the tables this finding kept the validator from reading.
+	UnreadFiles []string `json:"unreadFiles,omitempty"`
 }
 
 const checkColumns = `id, feed_id, source, coalesce(sha256, ''), coalesce(stored_path, ''), size_bytes, checked_for_date,
@@ -186,7 +189,11 @@ func (m *Module) run(ctx context.Context, feed *Feed, recorded string, day time.
 	if err != nil {
 		return nil, err
 	}
-	if c.Findings, err = report.findings(); err != nil {
+	uncounted, err := report.uncounted(zipPath)
+	if err != nil {
+		return nil, err
+	}
+	if c.Findings, err = report.findings(uncounted); err != nil {
 		return nil, err
 	}
 	c.ServiceStart, c.ServiceEnd = parseDay(report.Summary.FeedInfo.WindowStart), parseDay(report.Summary.FeedInfo.WindowEnd)
@@ -328,6 +335,7 @@ type validatorReport struct {
 			WindowStart string `json:"feedServiceWindowStart"`
 			WindowEnd   string `json:"feedServiceWindowEnd"`
 		} `json:"feedInfo"`
+		Counts map[string]int `json:"counts"`
 	} `json:"summary"`
 	Notices []notice `json:"notices"`
 }
@@ -339,7 +347,7 @@ type notice struct {
 	SampleNotices []json.RawMessage `json:"sampleNotices"`
 }
 
-func (r *validatorReport) findings() ([]Finding, error) {
+func (r *validatorReport) findings(uncounted []string) ([]Finding, error) {
 	out := make([]Finding, 0, len(r.Notices))
 	for _, n := range r.Notices {
 		samples := n.SampleNotices
@@ -353,7 +361,7 @@ func (r *validatorReport) findings() ([]Finding, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Finding{Code: n.Code, Severity: n.Severity, Count: n.TotalNotices, Samples: raw})
+		out = append(out, Finding{Code: n.Code, Severity: n.Severity, Count: n.TotalNotices, Samples: raw, UnreadFiles: n.unreadFiles(uncounted)})
 	}
 	return out, nil
 }

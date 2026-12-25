@@ -175,7 +175,7 @@ func adminFeedOf(feed *feeds.Feed, latest *feeds.Check, unpublished, published, 
 		f.Status = &status
 	}
 	if latest.RejectionCode != "" {
-		code, text := latest.RejectionCode, feeds.Explain(latest.RejectionCode)
+		code, text := latest.RejectionCode, latest.RejectionText()
 		f.RejectionCode, f.RejectionText = &code, &text
 	}
 	f.CheckedFor = dayText(&latest.CheckedForDate)

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { AdminApi, type AdminFeedDetail } from './adminApi'
-import { QualityScreen } from './QualityScreen'
+import { QualityScreen, RepairSummary } from './QualityScreen'
 
 const sample: AdminFeedDetail = {
   feed: {
@@ -13,7 +13,7 @@ const sample: AdminFeedDetail = {
     { code: 'stop_time_with_arrival_before_previous_departure_time', severity: 'ERROR', count: 60, explanation: 'Arrival before departure', samples: '[]' },
     { code: 'mixed_case_recommended_field', severity: 'WARNING', count: 12, explanation: 'Check spelling', samples: '[]' },
   ],
-  editCount: 0, removesBrokenTrips: false, fixesStopTimes: false, hasFile: true, realtimeUrl: null,
+  editCount: 0, removesBrokenTrips: false, fixesStopTimes: false, hasFile: true, unreadFiles: [], realtimeUrl: null,
 }
 
 function render(detail: AdminFeedDetail) {
@@ -64,4 +64,15 @@ it('keeps informational notices separate from warning counts', () => {
   expect(html).toContain('Additional information')
   expect(html).toContain('Extra context')
   expect(html).not.toContain('0 warnings')
+})
+
+it('names the lines a repair would leave without trips', () => {
+  const summary = (emptiedLines: string[]) => renderToStaticMarkup(<RepairSummary kind="removeBrokenTrips" impact={{ trips: 60, stopTimes: 0, emptiedLines }} />)
+  expect(summary(['3', 'Rail · South'])).toContain('Lines losing all trips: 3, Rail · South')
+  expect(summary([])).not.toContain('Lines losing all trips')
+})
+
+it('says which tables could not be read and that the other counts are incomplete', () => {
+  expect(render({ ...sample, unreadFiles: ['trips.txt'] })).toContain('could not read trips.txt')
+  expect(render(sample)).not.toContain('The check is incomplete')
 })

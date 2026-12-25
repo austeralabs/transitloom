@@ -251,8 +251,31 @@ func columnSet(zr *zip.Reader, file, column string) (map[string]bool, error) {
 	return set, err
 }
 
+// tripReferences are the other files that name trips, with the columns that do.
+var tripReferences = map[string][]string{
+	"frequencies.txt":  {"trip_id"},
+	"transfers.txt":    {"from_trip_id", "to_trip_id"},
+	"attributions.txt": {"trip_id"},
+}
+
+// leftOutTrips returns the file's trips that the build leaves out.
+func leftOutTrips(zr *zip.Reader, plan buildPlan, usable map[string]bool) (map[string]bool, error) {
+	if usable == nil && len(plan.removed) == 0 {
+		return nil, nil
+	}
+	trips, err := columnSet(zr, FileTrips, "trip_id")
+	maps.DeleteFunc(trips, func(id string, _ bool) bool {
+		return id == "" || (!plan.removed[id] && (usable == nil || usable[id]))
+	})
+	return trips, err
+}
+
 // writeEntries copies or rewrites each file of the feed, then writes the files the feed lacks.
 func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable, validStops map[string]bool, repaired map[string]RepairedTime) error {
+	leftOut, err := leftOutTrips(zr, plan, usable)
+	if err != nil {
+		return err
+	}
 	for _, entry := range zr.File {
 		if gtfs.IgnoredEntry(entry) {
 			continue
@@ -275,6 +298,16 @@ func writeEntries(zr *zip.Reader, zw *zip.Writer, plan buildPlan, usable, validS
 		w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: zipEntryTime})
 		if err != nil {
 			return err
+		}
+		// A row naming a trip that is left out would point to nothing, which the validator calls an error.
+		if columns := tripReferences[name]; columns != nil && len(leftOut) > 0 {
+			err := gtfs.Rewrite(entry, w, nil, func(row map[string]string) bool {
+				return !slices.ContainsFunc(columns, func(column string) bool { return leftOut[row[column]] })
+			}, nil)
+			if err != nil {
+				return err
+			}
+			continue
 		}
 		if edits == nil && !filtered && !calDatesFiltered && !carsHere && !timeFixesHere && stopFilter == nil {
 			src, err := entry.Open()

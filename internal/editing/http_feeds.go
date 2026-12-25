@@ -240,6 +240,7 @@ type adminFeedDetail struct {
 	RemovesBrokenTrips bool           `json:"removesBrokenTrips"`
 	FixesStopTimes     bool           `json:"fixesStopTimes"`
 	HasFile            bool           `json:"hasFile"`
+	UnreadFiles        []string       `json:"unreadFiles"`
 	RealtimeURL        *string        `json:"realtimeUrl"`
 }
 
@@ -251,8 +252,9 @@ func (p *panel) getFeed(w http.ResponseWriter, r *http.Request, _ *auth.User, fe
 		return
 	}
 	// Errors first, then the most frequent notices.
-	findings := []adminFinding{}
+	findings, unread := []adminFinding{}, []string{}
 	if latest != nil {
+		unread = latest.UnreadFiles()
 		sorted := slices.Clone(latest.Findings)
 		slices.SortStableFunc(sorted, func(a, b feeds.Finding) int {
 			if ea, eb := a.Severity == "ERROR", b.Severity == "ERROR"; ea != eb {
@@ -299,6 +301,7 @@ func (p *panel) getFeed(w http.ResponseWriter, r *http.Request, _ *auth.User, fe
 		RemovesBrokenTrips: removes,
 		FixesStopTimes:     fixes,
 		HasFile:            path != "",
+		UnreadFiles:        unread,
 		RealtimeURL:        feed.RealtimeURL,
 	})
 }

@@ -14,7 +14,9 @@ import (
 type repairImpact struct {
 	Trips     int `json:"trips"`
 	StopTimes int `json:"stopTimes"`
-	tripIDs   map[string]bool
+	// EmptiedLines names the lines that lose all their trips. They stay in the file.
+	EmptiedLines []string `json:"emptiedLines"`
+	tripIDs      map[string]bool
 }
 
 func (i *repairImpact) countTrip(id string) {
@@ -51,7 +53,7 @@ func (p *panel) previewRepair(w http.ResponseWriter, r *http.Request, _ *auth.Us
 		httpx.Internal(w, r, err)
 		return
 	}
-	impact := repairImpact{tripIDs: map[string]bool{}}
+	impact := repairImpact{EmptiedLines: []string{}, tripIDs: map[string]bool{}}
 	err = withZip(path, func(zr *zip.Reader) error {
 		rules := rewriteRules{plan: plan, filtered: true, impact: &impact}
 		if kind == "removeBrokenTrips" || plan.removeBroken {
@@ -73,6 +75,9 @@ func (p *panel) previewRepair(w http.ResponseWriter, r *http.Request, _ *auth.Us
 			if err := rewriteEntry(trips, io.Discard, plan.byFile[FileTrips], tripRules); err != nil {
 				return err
 			}
+			if impact.EmptiedLines, err = emptiedLines(zr, plan, rules.usable); err != nil {
+				return err
+			}
 		}
 		if times := gtfs.Find(zr, FileStopTimes); times != nil {
 			return rewriteEntry(times, io.Discard, plan.byFile[FileStopTimes], rules)
@@ -84,4 +89,49 @@ func (p *panel) previewRepair(w http.ResponseWriter, r *http.Request, _ *auth.Us
 		return
 	}
 	httpx.OK(w, impact)
+}
+
+// emptiedLines names the lines that have trips in the draft and none once only the usable ones are kept.
+func emptiedLines(zr *zip.Reader, plan buildPlan, usable map[string]bool) ([]string, error) {
+	kept, losing := map[string]bool{}, map[string]bool{}
+	edits := plan.byFile[FileTrips]
+	for id, trip := range edits {
+		if !plan.removed[id] {
+			kept[trip["route_id"]] = true
+		}
+	}
+	err := gtfs.Rows(zr, FileTrips, func(row map[string]string) error {
+		id, route := row["trip_id"], row["route_id"]
+		switch {
+		case plan.removed[id]:
+		case usable[id]:
+			kept[valueOr(edits[id], "route_id", route)] = true
+		default:
+			losing[route] = true
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	routes, err := fileRows(zr, FileRoutes, plan.byFile[FileRoutes])
+	if err != nil {
+		return nil, err
+	}
+	// Lines can share a short name, so the long name is shown too.
+	names := map[string]string{}
+	for _, route := range routes {
+		name := previewLabel(route.Values)
+		if long := route.Values["route_long_name"]; long != "" && long != name {
+			name += " · " + long
+		}
+		names[route.Values["route_id"]] = name
+	}
+	emptied := map[string]bool{}
+	for route := range losing {
+		if route != "" && !kept[route] {
+			emptied[labelOr(names, route)] = true
+		}
+	}
+	return sortedNames(emptied), nil
 }

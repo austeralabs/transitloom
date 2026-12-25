@@ -21,7 +21,7 @@ export type AdminFeed = {
 export type DomainStatus = { host: string | null; secure: boolean }
 
 export type RepairKind = 'fixStopTimes' | 'removeBrokenTrips'
-export type RepairImpact = { trips: number; stopTimes: number }
+export type RepairImpact = { trips: number; stopTimes: number; emptiedLines: string[] }
 export type AdminFinding = { code: string; severity: string; count: number; explanation: string; samples: string }
 
 export type AdminFeedDetail = {
@@ -31,6 +31,8 @@ export type AdminFeedDetail = {
   removesBrokenTrips: boolean
   fixesStopTimes: boolean
   hasFile: boolean
+  /** Tables the validator could not read; the other findings are then incomplete. */
+  unreadFiles: string[]
   realtimeUrl: string | null
 }
 
