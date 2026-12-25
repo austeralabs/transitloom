@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Server } from 'lucide-react'
-import { locale, msg, t, useLang } from '../i18n'
+import { ArrowUpRight, FileText, Server } from 'lucide-react'
+import { addressIn, locale, msg, t, useLang } from '../i18n'
 import { Globe } from './Globe'
 import { TIER_COLORS } from './globeDrawing'
 import { OBSERVATORY, coverageTier, type CountryScorecard, type CoverageTier } from './observatoryData'
@@ -98,6 +98,7 @@ export function TransitObservatory({ children }: { children: ReactNode }) {
               {t('Source:')} <a href={OBSERVATORY.sourceUrl} target="_blank" rel="noreferrer">{OBSERVATORY.source}</a>, {OBSERVATORY.updatedAt}.
             </p>
             <div className="scorecard-actions">
+              <a className="text-link" href={addressIn(lang, '/reports.html')}><FileText size={16} aria-hidden="true" />{t('Data health reports')}</a>
               <a className="text-link" href="/docs.html#install"><Server size={16} aria-hidden="true" />{t('Publish your city')}</a>
               <a className="text-link" href={`${GITHUB}/issues/new?template=broken-feed.yml`}>{t('Report a missing city')} <ArrowUpRight size={15} aria-hidden="true" /></a>
             </div>

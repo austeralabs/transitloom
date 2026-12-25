@@ -2,4 +2,10 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://transitloom.com/</loc></url>
   <url><loc>https://transitloom.com/docs.html</loc></url>
+  <url><loc>https://transitloom.com/reports.html</loc></url>
+  <url><loc>https://transitloom.com/reports/istanbul.html</loc></url>
+  <url><loc>https://transitloom.com/reports/tokyo.html</loc></url>
+  <url><loc>https://transitloom.com/tr/reports.html</loc></url>
+  <url><loc>https://transitloom.com/tr/reports/istanbul.html</loc></url>
+  <url><loc>https://transitloom.com/tr/reports/tokyo.html</loc></url>
 </urlset>

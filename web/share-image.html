@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Draws public/share.png, the picture shown with a shared link. Not part of the build. To redraw it, run `npm run dev`
-     and take a 1200 by 630 screenshot of /share-image.html. -->
+<!-- Draws public/share.png and public/share-tr.png, the pictures shown with a shared link. Not part of the build. To redraw them,
+     run `npm run dev` and take a 1200 by 630 screenshot of /share-image.html and of /share-image.html?tr. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -32,6 +32,10 @@
       import { drawGlobe } from '/src/site/globeDrawing.ts'
       import world from '/src/site/world.json'
 
+      if (location.search === '?tr') {
+        document.querySelector('h1').innerHTML = 'Açık kaynak <em>toplu taşıma platformu</em>'
+        document.querySelector('p').textContent = 'GTFS verisini ve canlı güncellemeleri kendi sunucunuzda doğrulayıp yayımlayın.'
+      }
       createRoot(document.getElementById('logo')).render(createElement(Logo, { size: 64 }))
       drawGlobe(document.querySelector('canvas').getContext('2d'), 760, world, { lon: 20, lat: 24 }, '')
     </script>

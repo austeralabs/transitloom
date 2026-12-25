@@ -21,10 +21,22 @@ export default defineConfig(({ mode }) => {
     '/setup/': { target: env.TRANSITLOOM_API_URL ?? 'http://127.0.0.1:5090' },
   }
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        // The build writes a page per report and language (prerender.mjs); here reports.html stands in for them.
+        name: 'report-pages',
+        configureServer(server) {
+          server.middlewares.use((request, _, next) => {
+            request.url = request.url?.replace(/^(\/tr)?\/reports(\/\w+)?\.html/, '/reports.html')
+            next()
+          })
+        },
+      },
+    ],
     worker: { format: 'es' },
     build: {
-      rolldownOptions: { input: ['index.html', 'panel.html', 'setup.html', 'docs.html', 'site.html'] },
+      rolldownOptions: { input: ['index.html', 'panel.html', 'setup.html', 'docs.html', 'site.html', 'reports.html'] },
     },
     server: { proxy },
     preview: { proxy },

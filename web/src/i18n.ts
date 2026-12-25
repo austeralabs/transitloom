@@ -24,16 +24,28 @@ export const getLang = () => lang
 /** en-GB keeps the 24-hour clock and day-first dates that a timetable reader expects. */
 export const locale = () => (lang === 'en' ? 'en-GB' : 'tr-TR')
 
-export function setLang(next: Lang) {
+/** Changes the language of this page alone, for a page whose address decides it. */
+export function showLang(next: Lang) {
   lang = next
   if (typeof document !== 'undefined') document.documentElement.lang = next
+  listeners.forEach((listener) => listener())
+}
+
+export function rememberLang(next: Lang) {
   try {
     localStorage.setItem(KEY, next)
   } catch {
     // The choice then lasts until the page is left.
   }
-  listeners.forEach((listener) => listener())
 }
+
+export function setLang(next: Lang) {
+  rememberLang(next)
+  showLang(next)
+}
+
+/** The address, in this language, of a page that has one per language. */
+export const addressIn = (lang: Lang, path: string) => (lang === 'tr' ? `/tr${path}` : path)
 
 /** The root of each page calls this, so that a change re-renders it in place and keeps what was typed into forms. */
 export function useLang() {

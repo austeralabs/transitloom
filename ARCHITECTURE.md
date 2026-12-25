@@ -9,7 +9,7 @@ A short map of Transitloom for people about to change it. The README says what i
 | `cmd/transitloom` | One Go binary: the HTTP server, the nightly refresh and the command line (`go run ./cmd/transitloom help`). The image is built from the root `Dockerfile`, which also builds the web app into the binary and adds MOTIS and the GTFS validator. |
 | `internal/<module>` | The server's modules. Each owns its tables, in its own PostgreSQL schema. |
 | `ee/<module>` | Enterprise modules: users, history and publish approval. |
-| `web` | One React and TypeScript app built by Vite into the data panel with its route preview (`panel.html`), the setup wizard (`setup.html`), the docs (`docs.html`), and `index.html`, which leads to the panel. `site.html` is transitloom.com; `web/site.Dockerfile` serves it and the docs on their own, and the server image leaves it out. |
+| `web` | One React and TypeScript app built by Vite into the data panel with its route preview (`panel.html`), the setup wizard (`setup.html`), the docs (`docs.html`), and `index.html`, which leads to the panel. `site.html` is transitloom.com and `reports.html` its data health reports, from which `prerender.mjs` writes one page per report in `web/src/city-reports/content.tsx` and per language, the Turkish ones under `/tr/`; `web/site.Dockerfile` serves them and the docs on their own, and the server image leaves them out. |
 | PostgreSQL | All state that is not a file. |
 | Files under `DATA_DIR` | Feed files, prepared maps, and the releases built for the routing engine. |
 | [MOTIS](https://github.com/motis-project/motis) | The routing engine, one process per active release, run inside the image by `internal/engine`. |

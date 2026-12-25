@@ -6,8 +6,8 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ .
 RUN npm run build
-# transitloom.com's page and the files that belong to it have no place on an installed server.
-RUN rm dist/site.html dist/robots.txt dist/sitemap.xml dist/share.png
+# transitloom.com's pages and the files that belong to them have no place on an installed server.
+RUN rm -r dist/site.html dist/reports.html dist/reports dist/tr dist/robots.txt dist/sitemap.xml dist/share.png dist/share-tr.png
 
 FROM golang:1.25-bookworm AS build
 WORKDIR /src

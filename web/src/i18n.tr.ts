@@ -1221,6 +1221,19 @@ export const tr: Record<string, string> = {
   'Listed cities:': 'Kayıtlı şehirler:',
   'Publish your city': 'Şehrinizi yayımlayın',
   'Report a missing city': 'Eksik şehir bildir',
+  'Data health reports': 'Veri sağlığı raporları',
+  'Transit data health reports': 'Toplu taşıma verisi sağlık raporları',
+  // The head of reports.html, translated by prerender.mjs.
+  'Checks of the timetable data that cities publish openly: what is good, what affects riders and what only the publisher can fix.': 'Şehirlerin açık yayımladığı tarife verisinin kontrolü: neler iyi, yolcuyu ne etkiliyor ve neyi yalnızca yayımcı düzeltebilir.',
+  'Transitloom, open-source transit data platform, beside a globe': 'Transitloom, açık kaynak toplu taşıma platformu, yanında bir dünya küresi',
+  'All reports': 'Bütün raporlar',
+  'Open transit data': 'Açık toplu taşıma verisi',
+  'Timetable data health report': 'Tarife verisi sağlık raporu',
+  'Checked on {date}': 'Kontrol tarihi: {date}',
+  'Publisher:': 'Yayımcı:',
+  'In short': 'Kısaca',
+  'We check the timetable data that cities publish openly and write down what is good, what affects riders and what only the publisher can fix.': 'Şehirlerin açık yayımladığı tarife verisini kontrol edip nelerin iyi olduğunu, yolcuyu neyin etkilediğini ve neyi yalnızca yayımcının düzeltebileceğini yazıyoruz.',
+  'Transitloom runs these checks on public data. The publishers are not its customers and did not take part.': 'Bu kontrolleri Transitloom, herkese açık veriyle yapar. Yayımcılar Transitloom’un müşterisi değildir ve kontrole katılmadı.',
 }
 
 /** Turkish for messages the API sends in English; a hole stands for a value that may be a message of its own. */

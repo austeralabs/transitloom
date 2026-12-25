@@ -1,0 +1,29 @@
+/* Text, lists and tables come from docs.css. */
+/* The language switch is a link here; it keeps the look of the button it is elsewhere. */
+.site-tools .preference { font-size: 0.75rem; font-weight: 650; }
+.reports { padding-block: clamp(24px, 4.5vw, 60px) 78px; }
+.report-head { display: grid; gap: 12px; padding-block: 12px 4px; }
+.report-head h1 { font: 745 clamp(2.1rem, 5vw, 3.4rem)/1.04 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
+.report-head p:not(.section-kicker) { color: var(--site-muted); line-height: 1.6; }
+.reports .report-short { padding: clamp(16px, 2.7vw, 28px); background: var(--site-panel); border: 1px solid var(--site-border); border-radius: 12px; box-shadow: inset 3px 0 var(--site-blue); }
+.reports .report-short h2 { font-size: 1.32rem; }
+.reports tbody th { font-weight: 640; }
+.reports [lang='ja'] { white-space: nowrap; }
+.report-list { display: grid; gap: 14px; margin: 28px 0 0; padding: 0; list-style: none; }
+.report-list a { display: grid; gap: 8px; padding: clamp(19px, 2.6vw, 30px); color: inherit; background: var(--site-panel); border: 1px solid var(--site-border); border-radius: 12px; text-decoration: none; }
+.report-list a:hover { border-color: var(--site-blue); }
+.report-list h2 { font: 710 1.5rem/1.16 var(--font-display); letter-spacing: -0.027em; }
+.report-list p, .report-list small { color: var(--site-muted); }
+.report-appendix { margin-top: 14px; background: var(--site-panel); border: 1px solid var(--site-border); border-radius: 9px; }
+.report-appendix summary { padding: 13px 16px; font-weight: 660; cursor: pointer; }
+.report-appendix .docs-section { margin: 0; padding: 4px 16px 18px; border: 0; }
+
+@media (max-width: 535px) {
+  .site-header .site-wrap { gap: 12px; }
+  .site-tools .header-source { display: none; }
+  .reports th, .reports td { padding: 8px 7px; font-size: 0.8125rem; }
+}
+
+@media (max-width: 355px) {
+  .site-tools > a { display: none; }
+}
