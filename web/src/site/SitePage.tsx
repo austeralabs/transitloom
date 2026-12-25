@@ -60,7 +60,7 @@ export function SitePage() {
       <main id="main-content">
         <TransitObservatory>
           <p className="section-kicker"><span aria-hidden="true" />{t('Open-source transit data platform')}</p>
-          <h1>{t('Your city’s transit data in one place,')} <em>{t('correct on Google Maps and Moovit.')}</em></h1>
+          <h1>{t('Your city’s transit data in one place,')} <em>{t('in the format Google Maps and Moovit read.')}</em></h1>
           <p className="lede">{t('Bring your city’s routes, stops and schedules together. Check and publish GTFS and live updates for Google Maps, Moovit and other rider apps from your own server.')}</p>
           <div className="hero-actions">
             <a className="site-button site-button-primary" href="/docs.html#install"><BookOpen size={18} aria-hidden="true" />{t('Get started')}</a>

@@ -4,7 +4,7 @@
 
 Riders plan their trips in Google Maps, Moovit, Apple Maps and similar apps. Those apps can only show a city's buses, trams and ferries when the city publishes its timetables as GTFS, and live times as GTFS-RT, at addresses they can read, correct and up to date, every day. Large agencies have teams for this. Most cities do not: their data sits in spreadsheets, goes stale, or never gets published, and riders see nothing.
 
-Transitloom gives any transit agency, however small, the means to do it well, on infrastructure it can own, read and run itself. It takes a city's GTFS from a file, an address or a blank page; checks it; lets staff correct it in a web panel; and keeps publishing it, with live data, at fixed addresses that Google Maps, Moovit and other apps read. Each city also gets a routing API with API keys, and a route preview in the panel shows riders' trips before they do.
+Transitloom gives any transit agency, however small, the means to do it well, on infrastructure it can own, read and run itself. It takes a city's GTFS from a file, an address or a blank page; checks it; lets staff correct it in a web panel; and keeps publishing it, with live data, at fixed addresses the agency gives to Google Maps, Moovit and other apps. Each city also gets a routing API with API keys, and a route preview in the panel shows riders' trips before they do.
 
 ## Why Transitloom
 

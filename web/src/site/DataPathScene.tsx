@@ -21,7 +21,7 @@ const STEPS = [
   [msg('Bring'), msg('Upload your lines and times file (GTFS, the standard format agencies use) or give its address. No file yet? Enter lines, stops and trips from scratch in the panel.')],
   [msg('Check'), msg('Every feed is validated. A rejected feed says why, and what needs fixing.')],
   [msg('Correct'), msg('Change lines, stops, trips and live data sources in the panel. Import stops in bulk from a file.')],
-  [msg('Go live'), msg('New data is first tried with sample trips; if something is wrong, the old version stays published. Published data is served from fixed addresses that Google Maps and Moovit read, and you can go back to the previous version.')],
+  [msg('Go live'), msg('New data is first tried with sample trips; if something is wrong, the old version stays published. Published data is served from fixed addresses that you give to Google Maps and Moovit, and you can go back to the previous version.')],
 ]
 
 // A fixed seed, so that the tangle is the same on every visit and in every screenshot.
