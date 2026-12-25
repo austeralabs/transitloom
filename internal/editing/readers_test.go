@@ -20,6 +20,20 @@ func TestReadStopCSVWithSemicolonsAndDecimalCommas(t *testing.T) {
 	}
 }
 
+func TestReadStopCSVEnglishHeaders(t *testing.T) {
+	text := "Stop Name,Stop ID,Stop Code,Latitude,Longitude\nCentral Station,S-101,4021,39.92,32.85\n"
+	rows, problems, err := ReadStopCSV(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("problems = %+v, want none", problems)
+	}
+	if len(rows) != 1 || rows[0].Name != "Central Station" || rows[0].Code != "S-101" || rows[0].Sign != "4021" || rows[0].Latitude != 39.92 || rows[0].Longitude != 32.85 {
+		t.Errorf("rows = %+v", rows)
+	}
+}
+
 func TestReadStopCSVMissingColumns(t *testing.T) {
 	_, _, err := ReadStopCSV("ad,x\nA,1\n")
 	if err == nil || !strings.Contains(err.Error(), "latitude, longitude") {
