@@ -40,11 +40,11 @@ const (
 
 // Headers are written the way NormalizeText leaves them.
 var (
-	stopNameHeaders  = []string{"durak adi", "durak", "ad", "adi", "stop_name", "name"}
-	latitudeHeaders  = []string{"enlem", "lat", "latitude", "stop_lat"}
-	longitudeHeaders = []string{"boylam", "lon", "lng", "longitude", "stop_lon"}
-	codeHeaders      = []string{"durak kodu", "kod", "stop_id"}
-	signHeaders      = []string{"tabela no", "tabela", "stop_code"}
+	stopNameHeaders  = []string{"durak adi", "durak", "ad", "adi", "stop_name", "stop name", "name"}
+	latitudeHeaders  = []string{"enlem", "lat", "latitude", "stop_lat", "stop lat", "stop latitude"}
+	longitudeHeaders = []string{"boylam", "lon", "lng", "longitude", "stop_lon", "stop lon", "stop longitude"}
+	codeHeaders      = []string{"durak kodu", "kod", "stop_id", "stop id"}
+	signHeaders      = []string{"tabela no", "tabela", "stop_code", "stop code"}
 )
 
 // ReadStopCSV reads a stop list saved from a spreadsheet, with the name, latitude and longitude columns found by
