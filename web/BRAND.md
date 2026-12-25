@@ -1,6 +1,6 @@
 # Transitloom brand
 
-Colors and fonts in code are the tokens at the top of `src/styles.css`. The public site and docs share their surface tokens in `src/public.css`. The mark is `src/Logo.tsx`. The favicon uses its small form without the stop.
+Colors and fonts in code are the tokens at the top of `src/styles.css`. The public site and docs share their surface tokens in `src/public.css`. The mark is `src/Logo.tsx`. The favicon uses its small form without the stop. The picture shown with shared links is `public/share.png`, drawn by `share-image.html`.
 
 ## Idea
 

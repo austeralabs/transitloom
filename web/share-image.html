@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Draws public/share.png, the picture shown with a shared link. Not part of the build. To redraw it, run `npm run dev`
+     and take a 1200 by 630 screenshot of /share-image.html. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Transitloom share image</title>
+    <style>
+      body { position: relative; width: 1200px; height: 630px; margin: 0; overflow: hidden; color: #f2f5ff; background: #0b1427; }
+      canvas { position: absolute; left: 590px; top: -65px; width: 760px; height: 760px; }
+      main { position: absolute; inset: 0 auto 0 72px; display: flex; flex-direction: column; justify-content: center; gap: 36px; width: 540px; }
+      .name { display: flex; align-items: center; gap: 18px; font: 720 46px/1 var(--font-display); letter-spacing: -0.04em; }
+      h1 { font: 770 78px/1.02 var(--font-display); letter-spacing: -0.05em; }
+      em { color: #b6c6ff; font-style: normal; }
+      p { color: #bac7e0; font-size: 27px; line-height: 1.4; text-wrap: balance; }
+    </style>
+  </head>
+  <body>
+    <canvas width="760" height="760"></canvas>
+    <main>
+      <div class="name"><span id="logo"></span>Transitloom</div>
+      <h1>Open-source <em>transit data platform</em></h1>
+      <p>Check and publish GTFS and <span style="white-space: nowrap">GTFS-Realtime</span> from your own server.</p>
+    </main>
+    <script type="module">
+      import '@fontsource-variable/inter'
+      import '@fontsource-variable/bricolage-grotesque'
+      import '/src/styles.css'
+      import { createElement } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import { Logo } from '/src/Logo.tsx'
+      import { drawGlobe } from '/src/site/globeDrawing.ts'
+      import world from '/src/site/world.json'
+
+      createRoot(document.getElementById('logo')).render(createElement(Logo, { size: 64 }))
+      drawGlobe(document.querySelector('canvas').getContext('2d'), 760, world, { lon: 20, lat: 24 }, '')
+    </script>
+  </body>
+</html>
