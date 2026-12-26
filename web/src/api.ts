@@ -78,7 +78,7 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
       return fetchWithTimeout(path, signal)
     })
     if (response.status === 502) response = await fetchWithTimeout(path, signal)
-  } catch (error) {
+  } catch {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     throw new ApiError(t('Could not reach the server. Check your connection and try again.'))
   }
