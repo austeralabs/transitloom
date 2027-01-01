@@ -1,10 +1,13 @@
 package publishing
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -92,5 +95,57 @@ func TestPanelPublishRollbackAndAlertsAnswerAsTheWebAppExpects(t *testing.T) {
 	code, body = do(t, adminPanel, http.MethodGet, "/admin/v1/alerts")
 	if code != http.StatusOK || !strings.Contains(body, "Something to look at") || !strings.Contains(body, "The install needs a look") {
 		t.Fatalf("alerts: %d %s", code, body)
+	}
+}
+
+func TestPanelPublishPublishesApprovedDraftAndKeepsActiveWhenCorrectionsRejected(t *testing.T) {
+	f := setup(t)
+	f.engine.set(func(e *fakeEngine) { e.feeds = []string{"feed0_", "feed1_"} })
+	f.writeRejectingValidator()
+	admin := &auth.User{ID: "a", CityID: f.city, Email: "admin@test.org", Role: auth.RoleAdmin}
+	bus := f.checkedZip("bus", f.source, "")
+	metro := f.checkedZip("metro", feeds.SourceUpload, "s4,Metro,38.43,27.13")
+	f.publish()
+
+	// Both rejected drafts have an accepted raw file and an earlier accepted draft in history.
+	f.checkedZip("bus", f.source, "s4,Raw,38.44,27.14")
+	f.checkedZip("tram", feeds.SourceUpload, "s4,Tram,38.45,27.15")
+	for _, name := range []string{"bus", "tram"} {
+		draft := f.checkedZip(name, feeds.SourcePanel, "s4,Earlier,38.46,27.16")
+		f.editor.unpublished[draft.FeedID] = true
+	}
+	f.editor.unpublished[metro.FeedID] = true
+	f.editor.buildFn = func(_ context.Context, id string) (string, error) {
+		return f.correction(id != metro.FeedID), nil
+	}
+
+	res, err := f.m.PublishForUser(f.ctx, admin, nil)
+	if err != nil || res.Status != StatusActive || !slices.Equal(res.Rejected, []string{"bus", "tram"}) || !slices.Equal(res.Excluded, []string{"tram"}) {
+		t.Fatalf("panel result %+v, %v", res, err)
+	}
+	approved := f.latestCheck("metro")
+	if approved.Source != feeds.SourcePanel || approved.SHA256 == metro.SHA256 {
+		t.Fatalf("approved %+v", approved)
+	}
+	f.assertLive(bus, approved)
+	if !f.editor.unpublished[bus.FeedID] || !f.editor.unpublished[f.feed("tram")] || f.editor.unpublished[metro.FeedID] {
+		t.Fatalf("pending drafts %v", f.editor.unpublished)
+	}
+
+	// Concurrent publish lock must reject PublishForUser before running checkCorrected.
+	holder, err := f.pool.Acquire(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Release()
+	if _, err := holder.Exec(f.ctx, `SELECT pg_advisory_lock($1)`, cityLockKey(f.city)); err != nil {
+		t.Fatal(err)
+	}
+	f.editor.buildFn = func(context.Context, string) (string, error) {
+		t.Fatal("Build must not run while another publish holds the city lock")
+		return "", nil
+	}
+	if _, err := f.m.PublishForUser(f.ctx, admin, nil); !errors.Is(err, ErrPublishInProgress) {
+		t.Fatalf("concurrent PublishForUser err = %v, want ErrPublishInProgress", err)
 	}
 }

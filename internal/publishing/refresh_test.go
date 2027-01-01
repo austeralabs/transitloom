@@ -15,7 +15,7 @@ import (
 func (f *fixture) refreshWith(extraStop string) []RefreshResult {
 	f.t.Helper()
 	f.writeSource(extraStop)
-	return f.refresh(todayOf(time.Now()))
+	return f.refresh(today)
 }
 
 func (f *fixture) refresh(day time.Time) []RefreshResult {
@@ -81,7 +81,7 @@ func TestRollbackReturnsToTheExactPreviousDataAndHoldsIt(t *testing.T) {
 
 	// The nightly run must not put the bad data straight back.
 	f.resetCalls()
-	res = f.refresh(todayOf(time.Now()))
+	res = f.refresh(today)
 	if len(res) != 1 || res[0].Outcome != RefreshHeld || len(f.callLog()) != 0 {
 		t.Fatalf("refresh after rollback %+v calls %v", res, f.callLog())
 	}
@@ -96,7 +96,7 @@ func TestRollbackReturnsToTheExactPreviousDataAndHoldsIt(t *testing.T) {
 	if manual.Pinned || manual.Feeds[0].Sha256 == goodSha {
 		t.Fatalf("manual publish %+v", manual)
 	}
-	if res = f.refresh(todayOf(time.Now())); res[0].Outcome != RefreshUnchanged {
+	if res = f.refresh(today); res[0].Outcome != RefreshUnchanged {
 		t.Fatalf("after manual publish %+v", res)
 	}
 }
@@ -246,14 +246,14 @@ func TestRefreshWarnsWhenTheSourceTurnsBadAndWhenPublishingFails(t *testing.T) {
 	f.publishFromSource()
 	writeFile(t, f.source, "<!doctype html>", 0o644)
 
-	f.refresh(todayOf(time.Now()))
+	f.refresh(Today())
 	if !anyContains(f.alertMessages(t), "the source data was rejected") {
 		t.Fatalf("no rejection alert: %v", f.alertMessages(t))
 	}
 
 	f.writeSource(" s4,Yeni,38.43,27.13")
 	f.writeScript(1, f.engine.srv.URL)
-	res := f.refresh(todayOf(time.Now()))
+	res := f.refresh(today)
 	if len(res) != 1 || res[0].Outcome != RefreshPublishFailed || res[0].Detail != errImportFailed {
 		t.Fatalf("refresh %+v", res)
 	}
@@ -519,5 +519,43 @@ func TestTidyEnginesReportsAFailedEngineList(t *testing.T) {
 	writeFile(t, f.script, "#!/bin/sh\nexit 3\n", 0o755)
 	if err := f.m.TidyEngines(context.Background()); err == nil {
 		t.Fatal("no error for a failed list")
+	}
+}
+
+func TestRefreshKeepsCalendarGapsVisibleUntilResolved(t *testing.T) {
+	f := setup(t)
+	yesterday := today.AddDate(0, 0, -1)
+	for _, name := range []string{"Current A", "Current B"} {
+		f.addCheck(name, feeds.Accepted, nil)
+	}
+	for _, name := range []string{"Ended A", "Ended B", "Unknown"} {
+		f.addCheck(name, feeds.Accepted, &yesterday)
+	}
+	if _, err := f.pool.Exec(f.ctx, `UPDATE feeds.checks SET checked_for_date = $1,
+		status = 'rejected', rejection_code = 'validation_failed', service_end = NULL WHERE feed_id = $2`,
+		yesterday, f.feed("Unknown")); err != nil {
+		t.Fatal(err)
+	}
+	active := &Release{CityID: f.city}
+	messages := func() []string {
+		t.Helper()
+		sel, err := f.feeds.Publishable(f.ctx, f.city, today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		msgs, err := f.m.refreshMessages(f.ctx, active, RefreshResult{}, &sel, today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return msgs
+	}
+	if got := messages(); len(got) != 3 || !anyContains(got, "Ended A") || !anyContains(got, "Ended B") || !anyContains(got, "Unknown") {
+		t.Fatalf("expected all three excluded calendars, got %v", got)
+	}
+	for _, name := range []string{"Ended A", "Ended B", "Unknown"} {
+		f.addCheck(name, feeds.Accepted, nil)
+	}
+	if got := messages(); len(got) != 0 {
+		t.Fatalf("stale reminders after recovery: %v", got)
 	}
 }

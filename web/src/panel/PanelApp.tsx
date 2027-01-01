@@ -5,15 +5,16 @@ import { StartGuide } from './StartGuide'
 import { locale, t, msg, useLang } from '../i18n'
 import { Clock3, CalendarDays, ChevronRight, Radio, CircleAlert, CircleCheck, ClipboardCheck, History, LoaderCircle, MapPin, Rocket, Route, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react'
-import { feedHealth, modeLabel } from '../format'
+import { feedHealth } from '../format'
 import { App } from '../App'
 import { Logo } from '../Logo'
 import { Preferences } from '../Preferences'
 import { PasswordInput } from './PasswordInput'
-import { AdminApi, AdminError, UnauthorizedError, type AdminFeed, type AdminFeedDetail, type AdminHealth, type AdminUser, type DomainStatus, type LicenseStatus, type PublishRequestRow, type PublishResult } from './adminApi'
+import { AdminApi, AdminError, UnauthorizedError, type AdminFeed, type AdminFeedDetail, type AdminHealth, type AdminUser, type DomainStatus, type LicenseStatus, type PublishRequestRow } from './adminApi'
 import { AddFeedForm } from './AddFeedForm'
 import { SettingsScreen, type SettingsRoute } from './SettingsScreen'
 import { Modal, useConfirm } from './Dialog'
+import { describePublish } from './publishNotice'
 import { PublishImpactModal } from './PublishImpactModal'
 import { hasUnsaved, leaveUnsaved } from './useLeaveWarning'
 import { RealtimeEditor } from './RealtimeEditor'
@@ -44,33 +45,9 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'status', label: msg('Checks'), icon: ClipboardCheck },
   { id: 'history', label: msg('History'), icon: History },
 ]
-const PUBLISH_ERRORS: Record<string, string> = {
-  no_publishable_feeds: msg('There is no valid data to publish.'),
-  map_not_found: msg('The map file was not found.'),
-  import_failed: msg('The routing engine could not load the data.'),
-  engine_start_failed: msg('The new routing engine could not be started.'),
-  engine_not_ready: msg('The new routing engine was not ready in time.'),
-  interrupted: msg('Publishing stopped halfway when the server restarted; publish again.'),
-  no_previous_release: msg('There is no previous version to return to.'),
-  previous_files_missing: msg('The previous version’s files no longer exist.'),
-}
 
 function describeError(error: unknown) {
   return error instanceof AdminError ? error.message : t('The action could not be completed. Try again.')
-}
-
-function describePublish(result: PublishResult) {
-  if (result.status !== 'active') {
-    const code = result.error ?? ''
-    if (code.startsWith('smoke_test_failed:')) return t('Publishing cancelled: the new engine found no route for "{v0}". The running engine did not change.', { v0: code.split(':')[1] })
-    return t('Publishing cancelled: {v0} The running engine did not change.', { v0: t(PUBLISH_ERRORS[code] ?? msg('Something unexpected went wrong.')) })
-  }
-  const excluded = result.excluded.length > 0 ? t(' Not published: {v0}.', { v0: result.excluded.join(', ') }) : ''
-  const rejected = result.rejected?.length ? t(' Changes to {v0} failed the check, so riders keep seeing the old version; see the Check tab.', { v0: result.rejected.join(', ') }) : ''
-  const outside = result.outsidePackage?.length ? t(' There is {v0} data, but it is not in the city’s package and is not shown to riders.', { v0: result.outsidePackage.map((mode) => modeLabel(mode)).join(', ') }) : ''
-  const lost = result.impact && result.impact.lostCorridors > 0 ? t(' {lost} sample corridor lost its route.| {lost} sample corridors lost their routes.', { lost: result.impact.lostCorridors }) : ''
-  const slower = result.impact && result.impact.slowerCorridors > 0 ? t(' {slower} sample corridor is up to {minutes} min slower.| {slower} sample corridors are up to {minutes} min slower.', { slower: result.impact.slowerCorridors, minutes: result.impact.maxAddedMinutes }) : ''
-  return t('Published: {v0}.{excluded}{rejected}{outside}', { v0: result.feeds.join(', '), excluded, rejected, outside }) + lost + slower
 }
 
 function Login({ onSignedIn, notice }: { onSignedIn: () => void; notice: string | null }) {

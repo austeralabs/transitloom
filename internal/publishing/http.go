@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"time"
 
@@ -79,36 +78,45 @@ func (m *Module) PublishForUser(ctx context.Context, user *auth.User, onActive f
 	if err != nil {
 		return nil, err
 	}
-	mapPath, err := m.ActiveMap(ctx, user.CityID)
-	if err != nil {
-		return nil, err
-	}
-	if mapPath == "" {
-		mapPath = city.MapPath
-	}
-	if mapPath == "" {
-		return nil, ErrNoMap
-	}
 
-	passed, rejected, err := m.checkCorrected(ctx, user)
-	if err != nil {
-		return nil, err
-	}
-	release, err := m.Publish(ctx, user.CityID, mapPath, todayOf(time.Now()))
+	var rejected []string
+	release, err := m.locked(ctx, user.CityID, func() (*Release, error) {
+		active, err := m.ActiveRelease(ctx, user.CityID)
+		if err != nil {
+			return nil, err
+		}
+		mapPath := city.MapPath
+		if active != nil && active.MapPath != "" {
+			mapPath = active.MapPath
+		}
+		if mapPath == "" {
+			return nil, ErrNoMap
+		}
+		today := Today()
+		run, failed, err := m.checkCorrected(ctx, user, today)
+		if err != nil {
+			return nil, err
+		}
+		rejected = failed
+		sel, err := m.selectFeeds(ctx, user.CityID, today, active, run)
+		if err != nil {
+			return nil, err
+		}
+		release, err := m.build(ctx, user.CityID, mapPath, today, sel, publishRelease)
+		if err != nil || release.Status != StatusActive {
+			return release, err
+		}
+		return release, m.editor.MarkPublished(ctx, run.revisions)
+	})
 	if err != nil {
 		return nil, err
 	}
 	if err := m.recordPublished(ctx, user, release); err != nil {
 		return nil, err
 	}
-	if release.Status == StatusActive {
-		if err := m.editor.MarkPublished(ctx, passed); err != nil {
+	if release.Status == StatusActive && onActive != nil {
+		if err := onActive(ctx, release); err != nil {
 			return nil, err
-		}
-		if onActive != nil {
-			if err := onActive(ctx, release); err != nil {
-				return nil, err
-			}
 		}
 	}
 
@@ -138,52 +146,43 @@ func (m *Module) PublishForUser(ctx context.Context, user *auth.User, onActive f
 	return result, nil
 }
 
-// checkCorrected checks the feeds with unpublished changes from their corrected files. It returns the IDs of the
-// feeds that may now be published and the names of those that may not.
-func (m *Module) checkCorrected(ctx context.Context, user *auth.User) (passed []string, rejected []string, err error) {
+// checkCorrected authorizes only the specific files built for this request.
+func (m *Module) checkCorrected(ctx context.Context, user *auth.User, today time.Time) (candidates, []string, error) {
 	list, err := m.feeds.ByCity(ctx, user.CityID)
 	if err != nil {
-		return nil, nil, err
+		return candidates{}, nil, err
 	}
 	ids := make([]string, 0, len(list))
 	for _, f := range list {
 		ids = append(ids, f.ID)
 	}
-	changed, err := m.editor.UnpublishedFeeds(ctx, ids)
+	changed, err := m.editor.DraftRevisions(ctx, ids)
 	if err != nil {
-		return nil, nil, err
+		return candidates{}, nil, err
 	}
-	passed, rejected = []string{}, []string{}
+	run := candidates{checks: map[string]*feeds.Check{}, revisions: changed}
+	rejected := []string{}
 	for _, f := range list {
-		if !changed[f.ID] {
+		if _, pending := changed[f.ID]; !pending {
 			continue
 		}
-		// Without a file to build from, the feed's latest check decides, as it did before the edit.
-		built, err := m.editor.Build(ctx, f.ID)
+		check, err := m.checkBuild(ctx, f.ID)
 		if err != nil {
-			return nil, nil, err
+			return candidates{}, nil, err
 		}
-		if built != "" {
-			check, err := m.feeds.CheckRecorded(ctx, f.ID, built, feeds.SourcePanel)
-			os.Remove(built)
-			if err != nil {
-				return nil, nil, err
-			}
+		if check != nil {
 			if err := m.logAction(ctx, user, f.ID, "checked", "", map[string]any{"status": check.Status}); err != nil {
-				return nil, nil, err
+				return candidates{}, nil, err
 			}
 		}
-		latest, err := m.feeds.Latest(ctx, f.ID)
-		if err != nil {
-			return nil, nil, err
-		}
-		if latest != nil && latest.Status == feeds.Accepted {
-			passed = append(passed, f.ID)
-		} else {
+		if check == nil || check.Status != feeds.Accepted || check.ServiceEnd == nil || check.ServiceEnd.Before(today) {
 			rejected = append(rejected, f.Name)
+			delete(changed, f.ID)
+			continue
 		}
+		run.checks[f.ID] = check
 	}
-	return passed, rejected, nil
+	return run, rejected, nil
 }
 
 // recordPublished writes an audit line for each feed a publish put into its release.
@@ -224,7 +223,7 @@ func (m *Module) rollbackHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, f := range release.Feeds {
-		details := map[string]any{"status": release.Status, "error": release.Error}
+		details := map[string]any{"status": release.Status, "error": release.Error, "impact": release.Impact}
 		if err := m.logAction(ctx, user, feedIDByName(list, f.Name), "rolled_back", f.Name, details); err != nil {
 			httpx.Internal(w, r, err)
 			return
@@ -239,6 +238,7 @@ func (m *Module) rollbackHandler(w http.ResponseWriter, r *http.Request) {
 		"error":    errText,
 		"feeds":    feedNames(release.Feeds),
 		"excluded": release.ExcludedFeeds,
+		"impact":   release.Impact,
 	})
 }
 

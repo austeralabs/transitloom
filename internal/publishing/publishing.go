@@ -52,15 +52,17 @@ const (
 
 // Why a release failed. A smoke test names the feed too: "smoke_test_failed:<feed>".
 const (
-	errNoPublishableFeeds   = "no_publishable_feeds"
-	errMapNotFound          = "map_not_found"
-	errImportFailed         = "import_failed"
-	errEngineStartFailed    = "engine_start_failed"
-	errEngineNotReady       = "engine_not_ready"
-	errSmokeTestFailed      = "smoke_test_failed"
-	errInterrupted          = "interrupted"
-	errNoPreviousRelease    = "no_previous_release"
-	errPreviousFilesMissing = "previous_files_missing"
+	errNoPublishableFeeds      = "no_publishable_feeds"
+	errMapNotFound             = "map_not_found"
+	errImportFailed            = "import_failed"
+	errEngineStartFailed       = "engine_start_failed"
+	errEngineNotReady          = "engine_not_ready"
+	errSmokeTestFailed         = "smoke_test_failed"
+	errRoutingCorridorsLost    = "routing_corridors_lost"
+	errRoutingComparisonFailed = "routing_comparison_failed"
+	errInterrupted             = "interrupted"
+	errNoPreviousRelease       = "no_previous_release"
+	errPreviousFilesMissing    = "previous_files_missing"
 	// errUnexpected stands for a failure with no code of its own; the cause is logged.
 	errUnexpected = "unexpected_error"
 )
@@ -91,8 +93,8 @@ type Feeds interface {
 type Editor interface {
 	Build(ctx context.Context, feedID string) (path string, err error)
 	CountEdits(ctx context.Context, feedID string) (int, error)
-	UnpublishedFeeds(ctx context.Context, feedIDs []string) (map[string]bool, error)
-	MarkPublished(ctx context.Context, feedIDs []string) error
+	DraftRevisions(ctx context.Context, feedIDs []string) (map[string]string, error)
+	MarkPublished(ctx context.Context, revisions map[string]string) error
 }
 
 // Audit records who changed what; publishing calls it for the publish and rollback actions of the panel.
@@ -228,16 +230,6 @@ func (m *Module) ActiveRelease(ctx context.Context, cityID string) (*Release, er
 	return r, err
 }
 
-// ActiveMap returns the map of the city's running release, or "" when it has none.
-func (m *Module) ActiveMap(ctx context.Context, cityID string) (string, error) {
-	var path string
-	err := m.pool.QueryRow(ctx, `SELECT map_path FROM publishing.releases WHERE city_id = $1 AND status = 'active'`, cityID).Scan(&path)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	return path, err
-}
-
 // ActiveFeedNames lists the feeds of the city's active release; ok is false when the city has none.
 func (m *Module) ActiveFeedNames(ctx context.Context, cityID string) ([]string, bool, error) {
 	r, err := m.ActiveRelease(ctx, cityID)
@@ -265,11 +257,15 @@ func (m *Module) FeedFile(releaseID string, index int, sha256 string) string {
 // The returned release says whether it did; a failure is a release with an error, not an error.
 func (m *Module) Publish(ctx context.Context, cityID, mapPath string, today time.Time) (*Release, error) {
 	return m.locked(ctx, cityID, func() (*Release, error) {
-		sel, err := m.feeds.Publishable(ctx, cityID, today)
+		active, err := m.ActiveRelease(ctx, cityID)
 		if err != nil {
 			return nil, err
 		}
-		return m.build(ctx, cityID, mapPath, today, sel, false, StatusSuperseded)
+		sel, err := m.selectFeeds(ctx, cityID, today, active, candidates{})
+		if err != nil {
+			return nil, err
+		}
+		return m.build(ctx, cityID, mapPath, today, sel, publishRelease)
 	})
 }
 
@@ -291,7 +287,7 @@ func (m *Module) RebuildActive(ctx context.Context, cityID string, today time.Ti
 		if !ok {
 			return m.recordFailure(ctx, cityID, active.MapPath, errPreviousFilesMissing)
 		}
-		return m.build(ctx, cityID, active.MapPath, today, feeds.Selection{Feeds: files}, active.Pinned, StatusSuperseded)
+		return m.build(ctx, cityID, active.MapPath, today, feeds.Selection{Feeds: files}, restoreRelease)
 	})
 }
 
@@ -312,10 +308,10 @@ func (m *Module) Rollback(ctx context.Context, cityID string, today time.Time) (
 			return nil, err
 		}
 		// After a rollback the running data also exists as an older release, and going there would change nothing.
-		running := shaSet(active.Feeds)
+		running := active.Feeds
 		var target *Release
 		for _, r := range earlier {
-			if !sameSet(shaSet(r.Feeds), running) {
+			if !slices.Equal(r.Feeds, running) {
 				target = r
 				break
 			}
@@ -340,7 +336,7 @@ func (m *Module) Rollback(ctx context.Context, cityID string, today time.Time) (
 				excluded = append(excluded, f.Name)
 			}
 		}
-		return m.build(ctx, cityID, active.MapPath, today, feeds.Selection{Feeds: files, Excluded: excluded}, true, StatusRolledBack)
+		return m.build(ctx, cityID, active.MapPath, today, feeds.Selection{Feeds: files, Excluded: excluded}, rollbackRelease)
 	})
 }
 
@@ -446,12 +442,34 @@ func (m *Module) leftoverCities(ctx context.Context, running []string) ([]string
 	return out, rows.Err()
 }
 
+type buildKind uint8
+
+const (
+	publishRelease buildKind = iota
+	rollbackRelease
+	restoreRelease
+)
+
 // build makes a release from sel and switches the city to it if the new engine passes. A release that fails is
 // recorded as failed, and its engine is removed; the city stays on its current engine.
-func (m *Module) build(ctx context.Context, cityID, mapPath string, today time.Time, sel feeds.Selection, pinned bool, replaced string) (*Release, error) {
+func (m *Module) build(ctx context.Context, cityID, mapPath string, today time.Time, sel feeds.Selection, kind buildKind) (*Release, error) {
 	previous, err := m.ActiveRelease(ctx, cityID)
 	if err != nil {
 		return nil, err
+	}
+	baseline := previous
+	replaced := StatusSuperseded
+	pinned := false
+	switch kind {
+	case rollbackRelease:
+		pinned, replaced = true, StatusRolledBack
+	case restoreRelease:
+		// RebuildActive reloads the exact running data after a restore. The
+		// prior engine can be gone, but all candidate checks must still run.
+		if previous == nil || !slices.Equal(previous.Feeds, releaseFeeds(sel.Feeds)) {
+			return nil, errors.New("restore must use the active release's exact feeds")
+		}
+		pinned, baseline = previous.Pinned, nil
 	}
 	absMap, err := filepath.Abs(mapPath)
 	if err != nil {
@@ -479,7 +497,7 @@ func (m *Module) build(ctx context.Context, cityID, mapPath string, today time.T
 		return m.fail(ctx, r, errMapNotFound)
 	}
 
-	b, code, err := m.prepare(ctx, r, mapPath, sel.Feeds, today, previous)
+	b, code, err := m.prepare(ctx, r, mapPath, sel.Feeds, today, baseline)
 	if err != nil {
 		slog.Error("publishing failed", "release", r.ID, "error", err)
 		code = errUnexpected
@@ -543,21 +561,34 @@ func (m *Module) prepare(ctx context.Context, r *Release, mapPath string, files 
 	if !m.waitUntilReady(ctx, base) {
 		return nil, errEngineNotReady, nil
 	}
-	for _, f := range files {
-		ok, err := findsRoute(ctx, m.engine, base, f.Path, today)
+	for i, f := range files {
+		ok, err := findsRoute(ctx, m.engine, base, m.FeedFile(r.ID, i, f.SHA256), fmt.Sprintf("feed%d_", i), today)
 		if err != nil {
-			return nil, "", err
+			slog.Error("candidate route check failed", "release", r.ID, "feed", f.Name, "error", err)
+			return nil, errSmokeTestFailed + ":" + f.Name, nil
 		}
 		if !ok {
 			return nil, errSmokeTestFailed + ":" + f.Name, nil
 		}
 	}
-	if previous != nil && previous.EngineURL != "" {
-		impact, err := compareImpact(ctx, m.engine, previous.EngineURL, base, files, today)
+	if previous != nil {
+		if previous.EngineURL == "" || len(previous.Feeds) == 0 {
+			slog.Error("routing comparison failed: previous release has no engine or feeds", "release", r.ID, "previous", previous.ID)
+			return nil, errRoutingComparisonFailed, nil
+		}
+		previousPaths := make([]string, len(previous.Feeds))
+		for i, f := range previous.Feeds {
+			previousPaths[i] = m.FeedFile(previous.ID, i, f.Sha256)
+		}
+		impact, err := compareImpact(ctx, m.engine, previous.EngineURL, base, previousPaths, today)
 		if err != nil {
-			return nil, "", err
+			slog.Error("routing comparison failed", "release", r.ID, "previous", previous.ID, "error", err)
+			return nil, errRoutingComparisonFailed, nil
 		}
 		r.Impact = impact
+		if impact != nil && impact.LostCorridors > 0 {
+			return nil, errRoutingCorridorsLost, nil
+		}
 	}
 	modes, err := publishedModes(files)
 	if err != nil {
@@ -760,26 +791,6 @@ func versionsOf(list []ReleaseFeed) []feeds.Version {
 		out = append(out, feeds.Version{Name: f.Name, SHA256: f.Sha256})
 	}
 	return out
-}
-
-func shaSet(list []ReleaseFeed) map[string]bool {
-	out := make(map[string]bool, len(list))
-	for _, f := range list {
-		out[f.Sha256] = true
-	}
-	return out
-}
-
-func sameSet(a, b map[string]bool) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k := range a {
-		if !b[k] {
-			return false
-		}
-	}
-	return true
 }
 
 // releaseJSON encodes a release's feed list and impact for the jsonb columns; a nil impact is SQL NULL.

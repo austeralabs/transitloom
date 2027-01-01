@@ -50,7 +50,11 @@ func TestCorrectionsAreStoredMergedAndMarked(t *testing.T) {
 	if err != nil || !unpublished[feed] {
 		t.Fatalf("UnpublishedFeeds = %v, %v; want the feed", unpublished, err)
 	}
-	if err := m.MarkPublished(ctx, []string{feed}); err != nil {
+	revisions, err := m.DraftRevisions(ctx, []string{feed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.MarkPublished(ctx, revisions); err != nil {
 		t.Fatal(err)
 	}
 	if unpublished, _ := m.UnpublishedFeeds(ctx, []string{feed}); unpublished[feed] {
@@ -97,5 +101,30 @@ func TestFlagsAndAddedRows(t *testing.T) {
 	edits, _ = m.Edits(ctx, feed, FileStops)
 	if _, ok := edits[id]; ok {
 		t.Error("added row still stored after RemoveAddedRow")
+	}
+}
+
+func TestPublishingDoesNotClearEditsMadeDuringBuild(t *testing.T) {
+	ctx := t.Context()
+	m := New(dbtest.New(t, Migrations()), noFeeds{}, config.Config{})
+	feed := ids.New()
+	save := func(name string) {
+		t.Helper()
+		if err := m.Save(ctx, feed, FileStops, "S1", map[string]string{"stop_name": name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("First")
+	first, err := m.DraftRevisions(ctx, []string{feed})
+	if err != nil || len(first) != 1 {
+		t.Fatalf("first draft %v, %v", first, err)
+	}
+	save("Second")
+	if err := m.MarkPublished(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	drafts, err := m.UnpublishedFeeds(ctx, []string{feed})
+	if err != nil || !drafts[feed] {
+		t.Fatalf("an older publish cleared the new draft: %v, %v", drafts, err)
 	}
 }

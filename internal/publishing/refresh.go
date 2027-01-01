@@ -41,8 +41,8 @@ const (
 )
 
 // RefreshAll checks every source of every city with an active release again, re-applies the corrections to changed
-// files, and publishes a city when its data changed or its engine is old. A city whose draft edits are unpublished
-// is left alone, and a city paused by a rollback is only reported. It returns nothing when another refresh runs.
+// files, and publishes a city when its data changed or its engine is old. Drafts keep their active file, and a city paused
+// by a rollback is only reported. It returns nothing when another refresh runs.
 func (m *Module) RefreshAll(ctx context.Context, today time.Time) ([]RefreshResult, error) {
 	results, ok, err := withLock(ctx, m.pool, refreshLockKey, func() ([]RefreshResult, error) {
 		active, err := m.activeReleases(ctx)
@@ -51,21 +51,21 @@ func (m *Module) RefreshAll(ctx context.Context, today time.Time) ([]RefreshResu
 		}
 		var out []RefreshResult
 		for _, r := range active {
-			res, err := m.refresh(ctx, r, today)
+			run, err := m.refresh(ctx, r, today)
 			if err != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
 				if errors.Is(err, ErrPublishInProgress) {
-					res = RefreshResult{CityID: r.CityID, Outcome: RefreshInProgress}
+					run = refreshRun{res: RefreshResult{CityID: r.CityID, Outcome: RefreshInProgress}, active: r}
 				} else {
 					// One city's failure must not stop the others from refreshing.
 					slog.Error("refreshing city failed", "city", r.CityID, "error", err)
-					res = RefreshResult{CityID: r.CityID, Outcome: RefreshFailed, Detail: errUnexpected}
+					run = refreshRun{res: RefreshResult{CityID: r.CityID, Outcome: RefreshFailed, Detail: errUnexpected}, active: r}
 				}
 			}
-			out = append(out, res)
-			m.alertRefresh(ctx, r, res, today)
+			out = append(out, run.res)
+			m.alertRefresh(ctx, run.active, run.res, run.sel, today)
 		}
 		m.pruneOldFeedFiles(ctx)
 		return out, nil
@@ -160,94 +160,122 @@ func (m *Module) activeReleases(ctx context.Context) ([]*Release, error) {
 	return m.releases(ctx, `SELECT `+releaseColumns+` FROM publishing.releases WHERE status = 'active' ORDER BY city_id`)
 }
 
-// refresh is one city's pass. It returns ErrPublishInProgress when a publish of the city holds the lock.
-func (m *Module) refresh(ctx context.Context, active *Release, today time.Time) (RefreshResult, error) {
-	res := RefreshResult{CityID: active.CityID, Outcome: RefreshUnchanged}
-	if err := m.checkSources(ctx, active.CityID); err != nil {
-		return res, err
-	}
-	if active.Pinned {
-		res.Outcome = RefreshHeld
-		return res, nil
-	}
-	sel, err := m.feeds.Publishable(ctx, active.CityID, today)
+type refreshRun struct {
+	res    RefreshResult
+	active *Release
+	sel    *feeds.Selection
+}
+
+// refresh is one city's pass. It holds the city's publish lock across source checks, selection and build so no
+// concurrent publish or rollback can race with it or trigger a last-minute re-selection.
+func (m *Module) refresh(ctx context.Context, initial *Release, today time.Time) (refreshRun, error) {
+	run, ok, err := withLock(ctx, m.pool, cityLockKey(initial.CityID), func() (refreshRun, error) {
+		active, err := m.ActiveRelease(ctx, initial.CityID)
+		if err != nil {
+			return refreshRun{}, err
+		}
+		if active == nil {
+			return refreshRun{res: RefreshResult{CityID: initial.CityID, Outcome: RefreshUnchanged}, active: initial}, nil
+		}
+		run := refreshRun{res: RefreshResult{CityID: active.CityID, Outcome: RefreshUnchanged}, active: active}
+		checked, err := m.checkSources(ctx, active.CityID)
+		if err != nil {
+			return run, err
+		}
+		if active.Pinned {
+			run.res.Outcome = RefreshHeld
+			return run, nil
+		}
+		sel, err := m.selectFeeds(ctx, active.CityID, today, active, candidates{automatic: true, checks: checked})
+		if err != nil {
+			return run, err
+		}
+		run.sel = &sel
+		if len(sel.Feeds) == 0 {
+			run.res.Outcome = RefreshNoPublishableFeeds
+			return run, nil
+		}
+		changed := !slices.Equal(releaseFeeds(sel.Feeds), active.Feeds)
+		old := time.Since(active.CreatedAt) > m.maxReleaseAge
+		if !changed && !old {
+			return run, nil
+		}
+		release, err := m.build(ctx, active.CityID, active.MapPath, today, sel, publishRelease)
+		if err != nil {
+			return run, err
+		}
+		if release.Status == StatusActive {
+			run.res.Outcome = RefreshPublished
+		} else {
+			run.res.Outcome, run.res.Detail = RefreshPublishFailed, release.Error
+		}
+		return run, nil
+	})
 	if err != nil {
-		return res, err
+		return refreshRun{}, err
 	}
-	if len(sel.Feeds) == 0 {
-		res.Outcome = RefreshNoPublishableFeeds
-		return res, nil
+	if !ok {
+		return refreshRun{}, ErrPublishInProgress
 	}
-	changed := !sameSet(shaSet(releaseFeeds(sel.Feeds)), shaSet(active.Feeds))
-	old := time.Since(active.CreatedAt) > m.maxReleaseAge
-	if !changed && !old {
-		return res, nil
-	}
-	release, err := m.Publish(ctx, active.CityID, active.MapPath, today)
-	if err != nil {
-		return res, err
-	}
-	if release.Status == StatusActive {
-		res.Outcome = RefreshPublished
-	} else {
-		res.Outcome, res.Detail = RefreshPublishFailed, release.Error
-	}
-	return res, nil
+	return run, nil
 }
 
 // checkSources reads every feed's source again. Where panel corrections exist, they are applied to the new file and
 // checked as well, so a refresh keeps the corrections on top of changed source data.
-func (m *Module) checkSources(ctx context.Context, cityID string) error {
+func (m *Module) checkSources(ctx context.Context, cityID string) (map[string]*feeds.Check, error) {
+	checked := make(map[string]*feeds.Check)
 	sources, err := m.feeds.Sources(ctx, cityID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	feedIDs := make([]string, 0, len(sources))
 	for _, s := range sources {
 		feedIDs = append(feedIDs, s.FeedID)
 	}
-	unpublished, err := m.editor.UnpublishedFeeds(ctx, feedIDs)
+	unpublished, err := m.editor.DraftRevisions(ctx, feedIDs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, s := range sources {
 		// Draft changes waiting in the panel stay untouched until an administrator publishes or drops them.
-		if unpublished[s.FeedID] {
+		if _, pending := unpublished[s.FeedID]; pending {
 			continue
 		}
 		upstream, err := m.feeds.Check(ctx, s.FeedID, s.Source)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if upstream.StoredPath == "" {
 			continue
 		}
 		edits, err := m.editor.CountEdits(ctx, s.FeedID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if edits == 0 {
+			checked[s.FeedID] = upstream
 			continue
 		}
-		built, err := m.editor.Build(ctx, s.FeedID)
+		checked[s.FeedID], err = m.checkBuild(ctx, s.FeedID)
 		if err != nil {
-			return err
-		}
-		if built == "" {
-			continue
-		}
-		_, err = m.feeds.CheckRecorded(ctx, s.FeedID, built, feeds.SourcePanel)
-		os.Remove(built)
-		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return checked, nil
+}
+
+func (m *Module) checkBuild(ctx context.Context, feedID string) (*feeds.Check, error) {
+	built, err := m.editor.Build(ctx, feedID)
+	if err != nil || built == "" {
+		return nil, err
+	}
+	defer os.Remove(built)
+	return m.feeds.CheckRecorded(ctx, feedID, built, feeds.SourcePanel)
 }
 
 // alertRefresh stores and sends what an operator should know after a city's refresh.
-func (m *Module) alertRefresh(ctx context.Context, r *Release, res RefreshResult, today time.Time) {
-	messages, err := m.refreshMessages(ctx, r, res, today)
+func (m *Module) alertRefresh(ctx context.Context, r *Release, res RefreshResult, sel *feeds.Selection, today time.Time) {
+	messages, err := m.refreshMessages(ctx, r, res, sel, today)
 	if err != nil {
 		slog.Error("could not collect refresh alerts", "city", r.CityID, "error", err)
 		return
@@ -261,7 +289,7 @@ func (m *Module) alertRefresh(ctx context.Context, r *Release, res RefreshResult
 	}
 }
 
-func (m *Module) refreshMessages(ctx context.Context, r *Release, res RefreshResult, today time.Time) ([]string, error) {
+func (m *Module) refreshMessages(ctx context.Context, r *Release, res RefreshResult, sel *feeds.Selection, today time.Time) ([]string, error) {
 	var messages []string
 	switch res.Outcome {
 	case RefreshHeld:
@@ -274,6 +302,13 @@ func (m *Module) refreshMessages(ctx context.Context, r *Release, res RefreshRes
 		messages = append(messages, fmt.Sprintf("Automatic refresh failed (%s).", res.Detail))
 	}
 
+	if sel == nil {
+		computed, err := m.selectFeeds(ctx, r.CityID, today, r, candidates{automatic: true})
+		if err != nil {
+			return nil, err
+		}
+		sel = &computed
+	}
 	list, err := m.feeds.ByCity(ctx, r.CityID)
 	if err != nil {
 		return nil, err
@@ -283,15 +318,26 @@ func (m *Module) refreshMessages(ctx context.Context, r *Release, res RefreshRes
 		if err != nil {
 			return nil, err
 		}
-		if latest != nil && latest.Status == feeds.Rejected && sameDay(latest.CheckedForDate, today) {
+		if latest == nil || latest.Source == feeds.SourceBlank {
+			continue
+		}
+		// Rejected uploads are not downloaded again. Keep their calendar work
+		// visible even when the city has other valid agencies to publish.
+		if latest.StoredPath != "" && slices.Contains(sel.Excluded, f.Name) {
+			if latest.ServiceEnd == nil && (latest.Status == feeds.Accepted || latest.RejectionCode == feeds.RejectValidationFailed) {
+				messages = append(messages, fmt.Sprintf("%s: no service end date was found. Ask the agency for its timetable and check the calendar.", f.Name))
+				continue
+			}
+			if latest.ServiceEnd != nil && latest.ServiceEnd.Before(today) {
+				messages = append(messages, fmt.Sprintf("%s: service ended on %s. Ask the agency for its current timetable and update the calendar.", f.Name, latest.ServiceEnd.Format(dateLayout)))
+				continue
+			}
+		}
+		if latest.Status == feeds.Rejected && sameDay(latest.CheckedForDate, today) {
 			messages = append(messages, fmt.Sprintf("%s: the source data was rejected. %s The last good data, if any, stays published.", f.Name, latest.RejectionText()))
 		}
 	}
 
-	sel, err := m.feeds.Publishable(ctx, r.CityID, today)
-	if err != nil {
-		return nil, err
-	}
 	limit := today.AddDate(0, 0, expiryWarningDays)
 	for _, f := range sel.Feeds {
 		if f.ServiceEnd != nil && !f.ServiceEnd.After(limit) {

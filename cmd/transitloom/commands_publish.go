@@ -64,6 +64,12 @@ func printRelease(r *publishing.Release) {
 	for i, f := range r.Feeds {
 		names[i] = f.Name
 	}
+	if r.Status != publishing.StatusActive {
+		if r.Impact != nil && r.Impact.LostCorridors > 0 {
+			fmt.Printf("Lost transit connections on %d of %d sampled corridors.\n", r.Impact.LostCorridors, r.Impact.SampledCorridors)
+		}
+		return
+	}
 	fmt.Printf("Published: %s\n", strings.Join(names, ", "))
 }
 

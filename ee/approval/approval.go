@@ -225,7 +225,8 @@ func (m *Module) handleApprove(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := m.publisher.PublishForUser(context.WithoutCancel(ctx), u, func(ctx context.Context, release *publishing.Release) error {
-		if err := m.approve(ctx, u, req.ID, release); err != nil {
+		approved, err := m.approve(ctx, u, release)
+		if err != nil || !slices.Contains(approved, req.ID) {
 			return err
 		}
 		return m.accounts.Record(ctx, u.CityID, u.Email, nil, "publish_approved", req.RequestedBy, map[string][]string{"feeds": req.Feeds})
@@ -233,22 +234,36 @@ func (m *Module) handleApprove(w http.ResponseWriter, r *http.Request) {
 	publishing.WritePublishResult(w, r, result, err)
 }
 
-// ApproveCovered approves the open requests whose feeds were all in a release the panel's publish button made.
+// ApproveCovered closes the requests whose changes reached the active release.
 func (m *Module) ApproveCovered(ctx context.Context, u *auth.User, release *publishing.Release) error {
-	return m.approve(ctx, u, "", release)
+	_, err := m.approve(ctx, u, release)
+	return err
 }
 
-// approve approves the request with the given id, if any, and every open request whose feeds were all in the release.
-func (m *Module) approve(ctx context.Context, u *auth.User, requestID string, release *publishing.Release) error {
+func (m *Module) approve(ctx context.Context, u *auth.User, release *publishing.Release) ([]string, error) {
+	// A rejected feed can still appear in the release with its old file.
+	drafts, err := m.drafts.Unpublished(ctx, u.CityID)
+	if err != nil {
+		return nil, err
+	}
+	waiting := make(map[string]bool, len(drafts))
+	for _, f := range drafts {
+		waiting[f.Name] = true
+	}
 	names := make([]string, 0, len(release.Feeds))
 	for _, f := range release.Feeds {
-		names = append(names, f.Name)
+		if !waiting[f.Name] {
+			names = append(names, f.Name)
+		}
 	}
-	_, err := m.pool.Exec(ctx, `UPDATE approval.requests
+	rows, err := m.pool.Query(ctx, `UPDATE approval.requests
 		SET status = 'approved', decided_by = $2, decided_at = $3, release_id = $4, error = NULL
-		WHERE city_id = $1 AND status = 'pending' AND (id = $5 OR feed_names <@ $6::text[])`,
-		u.CityID, u.Email, m.now(), nullable(release.ID), nullable(requestID), names)
-	return err
+		WHERE city_id = $1 AND status = 'pending' AND feed_names <@ $5::text[] RETURNING id::text`,
+		u.CityID, u.Email, m.now(), nullable(release.ID), names)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 func (m *Module) handleReject(w http.ResponseWriter, r *http.Request) {
