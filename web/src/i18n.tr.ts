@@ -305,7 +305,7 @@ export const tr: Record<string, string> = {
   'External GTFS-RT': 'Harici GTFS-RT',
   'Address saved': 'Adres kaydedildi',
   'No address': 'Adres girilmedi',
-  'Send coordinates from vehicle devices to match them to scheduled trips and estimate delays.': 'Araçları tarifedeki seferlerle eşleştirmek ve gecikmeleri hesaplamak için cihazlardan konum gönderin.',
+  'Send tripId with every position. For lines with multiple trips on the service day, also send startDate (YYYYMMDD) and the scheduled startTime (HH:MM:SS) from dispatch. Without a verified trip, only the position is shared.': 'Her konumla tripId gönderin. Hattın aynı hizmet gününde birden fazla seferi varsa sevk kaydındaki startDate (YYYYMMDD) ve planlanan kalkış saati startTime (HH:MM:SS) alanlarını da gönderin. Sefer doğrulanamazsa yalnızca konum paylaşılır.',
   'Vehicle key': 'Araç anahtarı',
   'Select the key and copy it manually.': 'Anahtarı seçip elle kopyalayın.',
   'Use the direct TripUpdates URL. Trip IDs must match the published schedule. Clear the field to disconnect at the next publication.': 'Doğrudan TripUpdates adresini girin. Sefer kodları yayındaki tarifeyle eşleşmeli. Bağlantıyı bir sonraki yayında kaldırmak için alanı boş bırakın.',

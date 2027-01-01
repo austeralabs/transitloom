@@ -69,7 +69,7 @@ func PrepareFleetSnapshot(ctx context.Context, matcher Matcher, zipPath string, 
 	return positions, stats, err
 }
 
-// PrepareSnapshot matches like the GPS bridge does. The pilot compares PrepareFleetSnapshot with it.
+// PrepareSnapshot preserves the original stateless matcher for pilot comparisons.
 func PrepareSnapshot(ctx context.Context, matcher Matcher, zipPath string, body []byte, received time.Time) ([]realtime.Vehicle, Stats, error) {
 	positions, stats, err := prepareSnapshot(ctx, body, received, func(reports []realtime.VehicleReport) ([]realtime.Vehicle, error) {
 		return matcher.Prepare(ctx, zipPath, reports, received)

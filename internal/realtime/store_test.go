@@ -66,9 +66,24 @@ func report(id string, lat, lon float64) VehicleReport {
 	return VehicleReport{ID: id, Latitude: lat, Longitude: lon, Line: "M1"}
 }
 
+func tripReport(id, tripID string, lat, lon float64) VehicleReport {
+	r := report(id, lat, lon)
+	r.TripID = tripID
+	return r
+}
+
+func assertUnmatchedPublic(t *testing.T, v Vehicle) {
+	t.Helper()
+	if v.TripID != "" || v.CurrentStopID != "" || v.CurrentStopName != "" || v.CurrentStopSequence != 0 ||
+		v.DelaySeconds != nil || len(v.StopUpdates) != 0 ||
+		v.MatchStatus != "" || v.MatchMethod != "" || v.MatchReason != "" || v.ServiceDay != 0 {
+		t.Fatalf("unexpected trip, stop or private match fields: %+v", v)
+	}
+}
+
 func TestPrepareDoesNotPublish(t *testing.T) {
 	s, now, path := newTestStore(t)
-	s.Upsert("feed", path, []VehicleReport{report("bus", 38.4350, 27.1686)})
+	s.Upsert("feed", path, []VehicleReport{tripReport("bus", "T1", 38.4350, 27.1686)})
 	before := s.Active("feed")
 	cached := s.schedules[path]
 	reports := []VehicleReport{report("bus", 38.4189, 27.1287), report("private", 0, 0)}
@@ -148,7 +163,7 @@ func TestPrepareCancellation(t *testing.T) {
 func TestVehicleMatchesTripOnSchedule(t *testing.T) {
 	store, _, path := newTestStore(t)
 	speed := float32(36)
-	r := report("35-104", 38.4189, 27.1287)
+	r := tripReport("35-104", "T1", 38.4189, 27.1287)
 	r.SpeedKmh = &speed
 
 	accepted, matched := store.Upsert("feed", path, []VehicleReport{r})
@@ -180,7 +195,7 @@ func TestVehicleMatchesTripOnSchedule(t *testing.T) {
 
 func TestSnapshotKeepsNamesFromEachPublishedSchedule(t *testing.T) {
 	store, _, path := newTestStore(t)
-	store.Upsert("feed", path, []VehicleReport{report("a", 38.4189, 27.1287)})
+	store.Upsert("feed", path, []VehicleReport{tripReport("a", "T1", 38.4189, 27.1287)})
 
 	next := maps.Clone(sampleGTFS)
 	next["routes.txt"] = "route_id,route_short_name,route_long_name,route_type\nR1,,New Line,1\nR2,,,1\n"
@@ -211,39 +226,43 @@ func TestSnapshotKeepsNamesFromEachPublishedSchedule(t *testing.T) {
 func TestVehicleOutsideTripWindowIsNotMatched(t *testing.T) {
 	store, now, path := newTestStore(t)
 	*now = time.Date(2026, 11, 25, 5, 0, 0, 0, time.UTC) // 08:00 local, an hour before T1
-	if _, matched := store.Upsert("feed", path, []VehicleReport{report("bus", 38.4189, 27.1287)}); matched != 0 {
+	if _, matched := store.Upsert("feed", path, []VehicleReport{tripReport("bus", "T1", 38.4189, 27.1287)}); matched != 0 {
 		t.Fatal("matched before the trip window")
 	}
-	if v := store.Active("feed")[0]; v.TripID != "" || v.RouteID != "R1" {
+	v := store.Active("feed")[0]
+	assertUnmatchedPublic(t, v)
+	if v.RouteID != "R1" {
 		t.Fatalf("unmatched route should still come from the line: %+v", v)
 	}
 }
 
 func TestPositionsWithoutScheduleAreStoredUnmatched(t *testing.T) {
 	store, _, _ := newTestStore(t)
-	if accepted, matched := store.Upsert("feed", "", []VehicleReport{report("a", 38.4, 27.1)}); accepted != 1 || matched != 0 {
+	if accepted, matched := store.Upsert("feed", "", []VehicleReport{tripReport("a", "T1", 38.4, 27.1)}); accepted != 1 || matched != 0 {
 		t.Fatalf("no zip: accepted %d matched %d", accepted, matched)
 	}
+	assertUnmatchedPublic(t, store.Active("feed")[0])
 	missing := filepath.Join(t.TempDir(), "gone.zip")
-	if accepted, matched := store.Upsert("feed", missing, []VehicleReport{report("a", 38.4, 27.1)}); accepted != 1 || matched != 0 {
+	if accepted, matched := store.Upsert("feed", missing, []VehicleReport{tripReport("a", "T1", 38.4, 27.1)}); accepted != 1 || matched != 0 {
 		t.Fatalf("missing zip: accepted %d matched %d", accepted, matched)
 	}
+	assertUnmatchedPublic(t, store.Active("feed")[0])
 }
 
 func TestScheduleIsReadOncePerPath(t *testing.T) {
 	store, _, path := newTestStore(t)
-	store.Upsert("feed", path, []VehicleReport{report("a", 38.4189, 27.1287)})
+	store.Upsert("feed", path, []VehicleReport{tripReport("a", "T1", 38.4189, 27.1287)})
 	if err := os.WriteFile(path, []byte("not a zip"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, matched := store.Upsert("feed", path, []VehicleReport{report("a", 38.4189, 27.1287)}); matched != 1 {
+	if _, matched := store.Upsert("feed", path, []VehicleReport{tripReport("a", "T1", 38.4189, 27.1287)}); matched != 1 {
 		t.Fatal("second push reread the zip instead of using the cached schedule")
 	}
 }
 
 func TestPositionsExpireAfterFiveMinutes(t *testing.T) {
 	store, now, path := newTestStore(t)
-	store.Upsert("feed", path, []VehicleReport{report("a", 38.4189, 27.1287)})
+	store.Upsert("feed", path, []VehicleReport{tripReport("a", "T1", 38.4189, 27.1287)})
 
 	*now = t0.Add(StaleAfter)
 	if active, matched := store.Counts("feed"); active != 1 || matched != 1 {
@@ -284,9 +303,9 @@ func TestBadReportsAreRejected(t *testing.T) {
 func TestInvalidRecordingTimesAreNotPublishedAsCurrent(t *testing.T) {
 	store, _, path := newTestStore(t)
 	old, future := t0.Add(-10*time.Minute), t0.Add(3*time.Minute)
-	a, b := report("a", 38.4189, 27.1287), report("b", 38.4189, 27.1287)
+	a, b := tripReport("a", "T1", 38.4189, 27.1287), tripReport("b", "T1", 38.4189, 27.1287)
 	a.RecordedAt, b.RecordedAt = &old, &future
-	accepted, matched := store.Upsert("feed", path, []VehicleReport{a, b, report("c", 38.4189, 27.1287)})
+	accepted, matched := store.Upsert("feed", path, []VehicleReport{a, b, tripReport("c", "T1", 38.4189, 27.1287)})
 	if accepted != 1 || matched != 1 {
 		t.Fatalf("accepted %d, matched %d, want only the report without a timestamp", accepted, matched)
 	}
@@ -345,28 +364,50 @@ func TestExplicitTripAcrossMidnight(t *testing.T) {
 			for _, id := range []string{"T1", ""} {
 				r := report("bus", 38.4189, 27.1287)
 				r.TripID = id
-				if accepted, _ := s.Upsert("feed", path, []VehicleReport{r}); accepted != 1 {
+				accepted, matched := s.Upsert("feed", path, []VehicleReport{r})
+				if accepted != 1 {
 					t.Fatalf("explicit %q: report rejected", id)
 				}
 				v := s.Active("feed")[0]
-				prepared, err := s.Prepare(t.Context(), path, []VehicleReport{r}, tc.now)
-				if err != nil || !reflect.DeepEqual(prepared, []Vehicle{v}) {
-					t.Fatalf("explicit %q: prepared %+v, err %v, pushed %+v", id, prepared, err, v)
-				}
-				if !tc.wantDelay {
-					if (id != "" && v.TripID != id) || v.DelaySeconds != nil || len(v.StopUpdates) != 0 {
-						t.Errorf("explicit %q: unexpected match or estimate: %+v", id, v)
+				if id == "" || !tc.wantDelay {
+					if matched != 0 {
+						t.Errorf("explicit %q: matched %d, want 0", id, matched)
 					}
+					assertUnmatchedPublic(t, v)
 					continue
 				}
-				if v.TripID != "T1" || v.DelaySeconds == nil || *v.DelaySeconds != 120 || len(v.StopUpdates) != 2 {
+				if matched != 1 || v.TripID != "T1" || v.DelaySeconds == nil || *v.DelaySeconds != 120 || len(v.StopUpdates) != 2 {
 					t.Errorf("explicit %q: want 120s delay, got %+v", id, v)
+				}
+				// The 24:10 departure belongs to November 25 even after midnight.
+				msg := WriteFeedMessage(tc.now, nil, s.ForSchedule("feed", path))
+				entities := findAll(decode(t, msg), 2)
+				if len(entities) != 2 {
+					t.Fatalf("expected a position and a trip update, got %d entities", len(entities))
+				}
+				for _, e := range entities {
+					entity := decode(t, e.b)
+					kind := 4 // VehiclePosition
+					if len(findAll(entity, 3)) != 0 {
+						kind = 3 // TripUpdate
+					}
+					payload := decode(t, find(t, entity, kind).b)
+					desc := decode(t, find(t, payload, 1).b)
+					if date := text(t, desc, 3); date != "20261125" {
+						t.Fatalf("wrong trip start_date %q", date)
+					}
 				}
 				for _, update := range v.StopUpdates {
 					if update.DelaySeconds != 120 {
 						t.Errorf("stop %s: delay %ds, want 120s", update.StopID, update.DelaySeconds)
 					}
 				}
+			}
+			// Prepare keeps the legacy behavior for pilot comparisons.
+			r := report("bus", 38.4189, 27.1287)
+			prepared, err := s.Prepare(t.Context(), path, []VehicleReport{r}, tc.now)
+			if err != nil || len(prepared) != 1 || (tc.wantDelay && (prepared[0].TripID != "T1" || prepared[0].DelaySeconds == nil || *prepared[0].DelaySeconds != 120)) {
+				t.Fatalf("legacy Prepare: %+v, err %v", prepared, err)
 			}
 		})
 	}
@@ -380,15 +421,19 @@ func TestEarlyVehicleBeforeMidnight(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "gtfs.zip")
 	writeZip(t, path, files)
 	s := NewStore(func() time.Time { return time.Date(2026, 11, 25, 20, 59, 0, 0, time.UTC) })
-	for _, id := range []string{"T1", ""} {
-		r := report("bus", 38.4189, 27.1287)
-		r.TripID = id
-		s.Upsert("feed", path, []VehicleReport{r})
-		v := s.Active("feed")[0]
-		if v.TripID != "T1" || v.DelaySeconds == nil || *v.DelaySeconds != -120 || len(v.StopUpdates) != 2 || v.StopUpdates[0].DelaySeconds != -120 {
-			t.Errorf("explicit %q: want -120s, got %+v", id, v)
-		}
+	r := tripReport("bus", "T1", 38.4189, 27.1287)
+	if accepted, matched := s.Upsert("feed", path, []VehicleReport{r}); accepted != 1 || matched != 1 {
+		t.Fatalf("explicit T1: accepted %d matched %d", accepted, matched)
 	}
+	v := s.Active("feed")[0]
+	if v.TripID != "T1" || v.DelaySeconds == nil || *v.DelaySeconds != -120 || len(v.StopUpdates) != 2 || v.StopUpdates[0].DelaySeconds != -120 {
+		t.Errorf("explicit T1: want -120s, got %+v", v)
+	}
+	r.TripID = ""
+	if accepted, matched := s.Upsert("feed", path, []VehicleReport{r}); accepted != 1 || matched != 0 {
+		t.Fatalf("without tripId: accepted %d matched %d", accepted, matched)
+	}
+	assertUnmatchedPublic(t, s.Active("feed")[0])
 }
 
 func TestConcurrentReportsKeepNewest(t *testing.T) {
@@ -406,12 +451,12 @@ func TestConcurrentReportsKeepNewest(t *testing.T) {
 	done := make(chan int, 1)
 	go func() {
 		accepted, _ := s.Upsert("feed", path, []VehicleReport{
-			report("bus", 38.4189, 27.1287), report("second", 38.4189, 27.1287),
+			tripReport("bus", "T1", 38.4189, 27.1287), tripReport("second", "T1", 38.4189, 27.1287),
 		})
 		done <- accepted
 	}()
 	<-started
-	s.Upsert("feed", path, []VehicleReport{report("bus", 38.4350, 27.1686)})
+	s.Upsert("feed", path, []VehicleReport{tripReport("bus", "T1", 38.4350, 27.1686)})
 	s.Upsert("other", "", []VehicleReport{report("bus", 40, 29)})
 	close(resume)
 	if accepted := <-done; accepted != 1 {
@@ -441,17 +486,19 @@ func TestReportExpiresBeforeCommit(t *testing.T) {
 	}
 }
 
-func TestAutomaticMatchWindowWithinBatch(t *testing.T) {
+func TestPublicMatchWindowWithinBatch(t *testing.T) {
 	s, now, path := newTestStore(t)
 	atLimit := t0.Add(38 * time.Minute) // 09:50, thirty minutes after the final stop
-	reports := []VehicleReport{report("before", 38.4189, 27.1287), report("after", 38.4189, 27.1287)}
+	reports := []VehicleReport{tripReport("before", "T1", 38.4350, 27.1686), tripReport("after", "T1", 38.4350, 27.1686)}
 	*now = atLimit
 	after := atLimit.Add(time.Second)
 	reports[0].RecordedAt, reports[1].RecordedAt = &atLimit, &after
 	if accepted, matched := s.Upsert("feed", path, reports); accepted != 2 || matched != 1 {
 		t.Fatalf("accepted %d matched %d, want 2 and 1", accepted, matched)
 	}
-	if got := s.Active("feed"); got[0].TripID != "" || got[1].TripID != "T1" {
+	got := s.Active("feed")
+	assertUnmatchedPublic(t, got[0])
+	if got[1].TripID != "T1" {
 		t.Fatalf("wrong time window: %+v", got)
 	}
 }
@@ -464,7 +511,7 @@ func TestConcurrentFleetCapacity(t *testing.T) {
 		wg.Go(func() {
 			reports := make([]VehicleReport, MaxBatch)
 			for i := range reports {
-				reports[i] = report(fmt.Sprintf("%d-%d", batch, i), 38.4189, 27.1287)
+				reports[i] = tripReport(fmt.Sprintf("%d-%d", batch, i), "T1", 38.4189, 27.1287)
 			}
 			accepted, matched := s.Upsert("feed", path, reports)
 			total.Add(int32(accepted))
@@ -488,8 +535,123 @@ func TestConcurrentFleetCapacity(t *testing.T) {
 		t.Fatalf("accepted %d vehicles, want %d", total.Load(), MaxVehiclesPerFeed)
 	}
 	v := s.Active("feed")[0]
-	if accepted, _ := s.Upsert("feed", path, []VehicleReport{report(v.ID, 38.4350, 27.1686)}); accepted != 1 {
+	if accepted, _ := s.Upsert("feed", path, []VehicleReport{tripReport(v.ID, "T1", 38.4350, 27.1686)}); accepted != 1 {
 		t.Fatal("rejected update to existing vehicle at capacity")
+	}
+}
+
+func TestPublicUpsertNeverGuessesDelayedHeadwayTrips(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "headway.zip")
+	writeZip(t, path, lineGTFS)
+	// T1 leaves A at 09:00 and T2 leaves A at 09:03; each leg is 2 minutes.
+	// A bus running 2 minutes late on T1 is 1 minute early on T2 at every stop.
+	now := time.Date(2026, 11, 25, 6, 2, 0, 0, time.UTC) // 09:02 local
+	s := NewStore(func() time.Time { return now })
+	for i, lon := range []float64{27, 27.0114, 27.0228, 27.0342} {
+		r := VehicleReport{ID: "bus", Line: "M1", Latitude: 38, Longitude: lon}
+		legacy, err := s.Prepare(t.Context(), path, []VehicleReport{r}, now)
+		if err != nil || len(legacy) != 1 || legacy[0].TripID != "T2" {
+			t.Fatalf("stop %d legacy Prepare: %+v, err %v", i, legacy, err)
+		}
+		if i == 1 {
+			r.StartDate, r.StartTime = "20261125", "09:00:00"
+			r.TripID = "T1"
+		}
+		accepted, matched := s.Upsert("feed", path, []VehicleReport{r})
+		got := s.Active("feed")
+		if accepted != 1 || len(got) != 1 || got[0].Longitude != lon || got[0].RouteID != "R1" {
+			t.Fatalf("stop %d: accepted %d, positions %+v", i, accepted, got)
+		}
+		v := got[0]
+		if r.TripID != "" {
+			if matched != 1 || v.TripID != "T1" || v.CurrentStopID != "B" || v.DelaySeconds == nil || *v.DelaySeconds != 120 {
+				t.Fatalf("explicit T1 match: %+v", v)
+			}
+		} else {
+			if matched != 0 {
+				t.Fatalf("stop %d: matched without a trip ID", i)
+			}
+			assertUnmatchedPublic(t, v)
+		}
+		now = now.Add(2 * time.Minute)
+	}
+}
+
+func TestPublicUpsertExplicitTripValidation(t *testing.T) {
+	files := maps.Clone(sampleGTFS)
+	files["routes.txt"] += "R2,M2,Other,3\nR3,SH,Shared A,3\nR4,SH,Shared B,3\n"
+	files["calendar_dates.txt"] = "service_id,date,exception_type\nW,20261126,2\n"
+	files["trips.txt"] += "R3,W,T3\nR4,W,T4\nR1,W,TLOOP_AMB\nR1,W,TLOOP_OK\nR1,W,TUNTIMED\n"
+	files["stop_times.txt"] += "" +
+		"T3,09:10:00,09:10:00,S1,1\nT3,09:20:00,09:20:00,S2,2\n" +
+		"T4,09:10:00,09:10:00,S1,1\nT4,09:20:00,09:20:00,S2,2\n" +
+		"TLOOP_AMB,09:11:00,09:11:00,S1,1\nTLOOP_AMB,09:13:00,09:13:00,S1,3\n" +
+		"TLOOP_OK,08:10:00,08:10:00,S1,1\nTLOOP_OK,09:12:00,09:12:00,S1,3\n" +
+		"TUNTIMED,,,S1,1\nTUNTIMED,09:20:00,09:20:00,S2,2\n"
+	path := filepath.Join(t.TempDir(), "gtfs.zip")
+	writeZip(t, path, files)
+
+	for _, tc := range []struct {
+		name, line, tripID string
+		lat, lon           float64
+		at                 time.Time
+		wantTrip           string
+		wantRoute          string
+		wantSeq            int
+	}{
+		{"valid explicit", "M1", "T1", 38.4189, 27.1287, t0, "T1", "R1", 1},
+		{"valid lowercase line and trimmed trip", "m1", " T1 ", 38.4189, 27.1287, t0, "T1", "R1", 1},
+		{"valid route id", "R1", "T1", 38.4189, 27.1287, t0, "T1", "R1", 1},
+		{"valid trip without line", "", "T1", 38.4189, 27.1287, t0, "T1", "R1", 1},
+		{"valid shared short name", "SH", "T4", 38.4189, 27.1287, t0, "T4", "R4", 1},
+		{"missing tripId", "M1", "", 38.4189, 27.1287, t0, "", "R1", 0},
+		{"shared short name without tripId", "SH", "", 38.4189, 27.1287, t0, "", "", 0},
+		{"invalid tripId does not fall back", "M1", "unknown", 38.4189, 27.1287, t0, "", "R1", 0},
+		{"invalid tripId without line", "", "unknown", 38.4189, 27.1287, t0, "", "", 0},
+		{"unknown line with valid tripId", "bad", "T1", 38.4189, 27.1287, t0, "", "", 0},
+		{"wrong route for explicit tripId", "M2", "T1", 38.4189, 27.1287, t0, "", "R2", 0},
+		{"cancelled service day", "M1", "T1", 38.4189, 27.1287, t0.AddDate(0, 0, 1), "", "R1", 0},
+		{"too early", "M1", "T1", 38.4189, 27.1287, t0.Add(-17*time.Minute - time.Second), "", "R1", 0},
+		{"too late", "M1", "T1", 38.4189, 27.1287, t0.Add(38*time.Minute + time.Second), "", "R1", 0},
+		{"far from stops", "M1", "T1", 39.0, 27.0, t0, "", "R1", 0},
+		{"ambiguous loop visit", "M1", "TLOOP_AMB", 38.4189, 27.1287, t0, "", "R1", 0},
+		{"unambiguous second visit", "M1", "TLOOP_OK", 38.4189, 27.1287, t0, "TLOOP_OK", "R1", 3},
+		{"untimed nearest stop", "M1", "TUNTIMED", 38.4189, 27.1287, t0, "", "R1", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStore(func() time.Time { return tc.at })
+			r := VehicleReport{ID: "bus", Line: tc.line, TripID: tc.tripID, Latitude: tc.lat, Longitude: tc.lon}
+			r.StartDate, r.StartTime = "20261125", "09:10:00"
+			switch tc.tripID {
+			case "TLOOP_OK":
+				r.StartTime = "08:10:00"
+			case "TLOOP_AMB":
+				r.StartTime = "09:11:00"
+			case "TUNTIMED":
+				r.StartTime = "09:20:00"
+			}
+			accepted, matched := s.Upsert("feed", path, []VehicleReport{r})
+			if accepted != 1 {
+				t.Fatalf("accepted %d, want 1", accepted)
+			}
+			v := s.Active("feed")[0]
+			if v.Latitude != tc.lat || v.Longitude != tc.lon {
+				t.Fatalf("position lost: %+v", v)
+			}
+			if tc.wantTrip == "" {
+				if matched != 0 {
+					t.Fatalf("matched %d, want 0 (%+v)", matched, v)
+				}
+				assertUnmatchedPublic(t, v)
+				if v.RouteID != tc.wantRoute {
+					t.Fatalf("route %q, want %q", v.RouteID, tc.wantRoute)
+				}
+				return
+			}
+			if matched != 1 || v.TripID != tc.wantTrip || v.RouteID != tc.wantRoute || v.CurrentStopSequence != tc.wantSeq || v.DelaySeconds == nil || len(v.StopUpdates) == 0 {
+				t.Fatalf("got %+v, want trip %q route %q seq %d", v, tc.wantTrip, tc.wantRoute, tc.wantSeq)
+			}
+		})
 	}
 }
 
@@ -515,8 +677,9 @@ func fleetFixture(b *testing.B) (*Store, string, []VehicleReport) {
 	times.WriteString("trip_id,arrival_time,departure_time,stop_id,stop_sequence\n")
 	for i := range 10000 {
 		fmt.Fprintf(&trips, "R1,W,T%d\n", i)
-		hour := i % 25
-		fmt.Fprintf(&times, "T%d,%02d:10:00,%02d:10:00,S1,1\nT%d,%02d:20:00,%02d:20:00,S2,2\n", i, hour, hour, i, hour, hour)
+		hour, offset := i%25, i/25
+		start := fmt.Sprintf("%02d:%02d:%02d", hour, 10+offset/60, offset%60)
+		fmt.Fprintf(&times, "T%d,%s,%s,S1,1\nT%d,%02d:20:00,%02d:20:00,S2,2\n", i, start, start, i, hour, hour)
 	}
 	files["trips.txt"], files["stop_times.txt"] = trips.String(), times.String()
 	path := filepath.Join(b.TempDir(), "fleet.zip")
@@ -524,7 +687,9 @@ func fleetFixture(b *testing.B) (*Store, string, []VehicleReport) {
 	s := NewStore(func() time.Time { return t0 })
 	batch := make([]VehicleReport, MaxBatch)
 	for i := range batch {
-		batch[i] = VehicleReport{ID: fmt.Sprint(i), Latitude: 38.4189, Longitude: 27.1287}
+		offset := i % 400
+		batch[i] = VehicleReport{ID: fmt.Sprint(i), TripID: fmt.Sprintf("T%d", 9+25*offset), Latitude: 38.4189, Longitude: 27.1287,
+			GPSContext: GPSContext{StartDate: "20261125", StartTime: fmt.Sprintf("09:%02d:%02d", 10+offset/60, offset%60)}}
 	}
 	if _, matched := s.Upsert("busy", path, batch); matched != len(batch) {
 		b.Fatalf("matched %d of %d", matched, len(batch))
