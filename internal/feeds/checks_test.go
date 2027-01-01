@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/austeralabs/transitloom/internal/platform/config"
 	"github.com/austeralabs/transitloom/internal/platform/dbtest"
@@ -462,5 +463,32 @@ func TestUploadedFileIsRecordedAsUpload(t *testing.T) {
 	}
 	if c.Source != SourceUpload || c.RejectionCode != RejectNotAZip {
 		t.Fatalf("check %+v", c)
+	}
+}
+
+func TestParseDay(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want *time.Time
+	}{
+		{name: "leap day in a leap year", in: "2028-02-29", want: func() *time.Time { v := time.Date(2028, time.February, 29, 0, 0, 0, 0, time.UTC); return &v }()},
+		{name: "leap day in a common year", in: "2027-02-29"},
+		{name: "empty", in: ""},
+		{name: "malformed", in: "29-02-2028"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseDay(tc.in)
+			if tc.want == nil {
+				if got != nil {
+					t.Fatalf("parseDay(%q) = %v, want nil", tc.in, got)
+				}
+				return
+			}
+			if got == nil || !got.Equal(*tc.want) {
+				t.Fatalf("parseDay(%q) = %v, want %v", tc.in, got, tc.want)
+			}
+		})
 	}
 }
