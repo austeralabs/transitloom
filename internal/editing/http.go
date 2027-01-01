@@ -104,6 +104,8 @@ func (m *Module) Routes(mux *http.ServeMux, requireUser httpx.Middleware, deps P
 	feed("GET /admin/v1/feeds/{feedID}/calendar-dates", p.listCalendarDates)
 	feed("POST /admin/v1/feeds/{feedID}/calendar-dates", p.saveCalendarDate)
 	feed("DELETE /admin/v1/feeds/{feedID}/calendar-dates/{serviceID}/{date}", p.removeCalendarDate)
+	feed("GET /admin/v1/feeds/{feedID}/calendar-recovery", p.getCalendarRecovery)
+	feed("PUT /admin/v1/feeds/{feedID}/calendar-recovery", p.saveCalendarRecovery)
 	feed("GET /admin/v1/feeds/{feedID}/trips", p.listTrips)
 	feed("POST /admin/v1/feeds/{feedID}/trips", p.addTrip)
 	feed("GET /admin/v1/feeds/{feedID}/trips/{tripID}", p.getTrip)

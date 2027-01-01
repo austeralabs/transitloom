@@ -234,9 +234,9 @@ func (f *fixture) marker() string { return filepath.Join(f.cfg.MapsDir(), finish
 
 func validCity(name string) map[string]any {
 	if name == "" {
-		name = "İzmir"
+		name = "Örnekşehir"
 	}
-	return map[string]any{"city": name, "latitude": 38.4189, "longitude": 27.1287, "mapUrl": testMap}
+	return map[string]any{"city": name, "latitude": 45.6789, "longitude": 12.3456, "mapUrl": testMap}
 }
 
 // readyInstall creates the city, the administrator and waits for the map.
@@ -294,13 +294,13 @@ func TestFinishedWizardIsClosedForGood(t *testing.T) {
 func TestBadCityInputIsRefusedAndNothingIsCreated(t *testing.T) {
 	f := newFixture(t, nil)
 	bad := []map[string]any{
-		{"city": "", "latitude": 38.4, "longitude": 27.1, "mapUrl": testMap},
-		{"city": strings.Repeat("k", 201), "latitude": 38.4, "longitude": 27.1, "mapUrl": testMap},
-		{"city": "İzmir", "latitude": 91.0, "longitude": 27.1, "mapUrl": testMap},
-		{"city": "İzmir", "latitude": 38.4, "longitude": 181.0, "mapUrl": testMap},
-		{"city": "İzmir", "latitude": 38.4, "mapUrl": testMap},
-		{"city": "İzmir", "latitude": 38.4, "longitude": 27.1, "mapUrl": "http://maps.test/turkey.osm.pbf"},
-		{"city": "İzmir", "latitude": 38.4, "longitude": 27.1, "mapUrl": "https://localhost/turkey.osm.pbf"},
+		{"city": "", "latitude": 45.6, "longitude": 12.3, "mapUrl": testMap},
+		{"city": strings.Repeat("k", 201), "latitude": 45.6, "longitude": 12.3, "mapUrl": testMap},
+		{"city": "Örnekşehir", "latitude": 91.0, "longitude": 12.3, "mapUrl": testMap},
+		{"city": "Örnekşehir", "latitude": 45.6, "longitude": 181.0, "mapUrl": testMap},
+		{"city": "Örnekşehir", "latitude": 45.6, "mapUrl": testMap},
+		{"city": "Örnekşehir", "latitude": 45.6, "longitude": 12.3, "mapUrl": "http://maps.test/turkey.osm.pbf"},
+		{"city": "Örnekşehir", "latitude": 45.6, "longitude": 12.3, "mapUrl": "https://localhost/turkey.osm.pbf"},
 	}
 	for _, body := range bad {
 		if code, _ := f.send(http.MethodPost, "/setup/v1/city", body); code != http.StatusBadRequest {
@@ -334,7 +334,7 @@ func TestCityIsCreatedWithItsHostAndItsMapIsPrepared(t *testing.T) {
 		t.Fatalf("%d cities", len(list))
 	}
 	c := list[0]
-	if c.Name != "İzmir" || c.SiteHost != testHost {
+	if c.Name != "Örnekşehir" || c.SiteHost != testHost {
 		t.Fatalf("city %+v", c)
 	}
 	if len(c.AllowedModes) != 7 || c.Allows(cities.Other) {
@@ -479,7 +479,7 @@ func TestMostSpecificRegionHoldingThePoint(t *testing.T) {
 		{48.0, 10.0, "https://x/bayern.pbf"},
 		{52.5, 13.4, "https://x/germany.pbf"},
 		{48.5, 11.5, "https://x/germany.pbf"}, // inside a hole of the smaller region
-		{38.4, 27.1, "https://x/europe.pbf"},
+		{41.0, 22.0, "https://x/europe.pbf"},
 		{-30.0, 100.0, ""},
 	}
 	for _, c := range cases {
@@ -490,7 +490,7 @@ func TestMostSpecificRegionHoldingThePoint(t *testing.T) {
 }
 
 func TestBoundingBoxIsAboutFiftyKilometresEachWayAndWidenedForLatitude(t *testing.T) {
-	parts := strings.Split(boundingBox(38.4, 27.1), ",")
+	parts := strings.Split(boundingBox(45.6, 12.3), ",")
 	var box [4]float64
 	for i, p := range parts {
 		v, err := strconv.ParseFloat(p, 64)
@@ -499,16 +499,16 @@ func TestBoundingBoxIsAboutFiftyKilometresEachWayAndWidenedForLatitude(t *testin
 		}
 		box[i] = v
 	}
-	halfWidth := 0.45 / math.Cos(38.4*math.Pi/180)
+	halfWidth := 0.45 / math.Cos(45.6*math.Pi/180)
 	check := func(got, want float64) {
 		if d := got - want; d > 1e-9 || d < -1e-9 {
 			t.Fatalf("box %v", box)
 		}
 	}
-	check(box[0], 27.1-halfWidth)
-	check(box[1], 38.4-0.45)
-	check(box[2], 27.1+halfWidth)
-	check(box[3], 38.4+0.45)
+	check(box[0], 12.3-halfWidth)
+	check(box[1], 45.6-0.45)
+	check(box[2], 12.3+halfWidth)
+	check(box[3], 45.6+0.45)
 	if halfWidth <= 0.45 {
 		t.Fatal("longitude is not widened")
 	}

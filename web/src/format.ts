@@ -84,8 +84,9 @@ export function feedHealth(feed: { status: string | null; serviceEnd: string | n
       ? { tone: 'bad', label: t('Has problems'), hint: t('{errors} error must be fixed.|{errors} errors must be fixed.', { errors: feed.errors.toLocaleString(locale()) }), action: { label: t('See the problems'), tab: 'status' } }
       : { tone: 'bad', label: t('No file'), hint: t('The source could not be read. You can enter the lines by hand.'), action: { label: t('Enter the lines'), tab: 'lines' } }
   }
-  if (days !== null && days <= 14) return { tone: 'warning', label: t('{days} day left|{days} days left', { days }), hint: t('Ends on {endText}.', { endText }), action: { label: t('Extend the dates'), tab: 'dates' } }
-  return { tone: 'ok', label: t('Ready'), hint: end ? t('Valid until {endText}.', { endText }) : t('Passed the check.') }
+  if (days === null) return { tone: 'bad', label: t('Check calendar coverage'), hint: t('Calendar blocks publishing'), action: { label: t('Open calendar'), tab: 'dates' } }
+  if (days <= 14) return { tone: 'warning', label: t('{days} day left|{days} days left', { days }), hint: t('Ends on {endText}.', { endText }), action: { label: t('Extend the dates'), tab: 'dates' } }
+  return { tone: 'ok', label: t('Ready'), hint: t('Valid until {endText}.', { endText }) }
 }
 
 const DAY_NAMES = [msg('Monday'), msg('Tuesday'), msg('Wednesday'), msg('Thursday'), msg('Friday'), msg('Saturday'), msg('Sunday')]

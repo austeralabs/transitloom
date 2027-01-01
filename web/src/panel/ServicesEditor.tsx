@@ -1,3 +1,4 @@
+import { CalendarRecovery } from './CalendarRecovery'
 import { LoadError } from './LoadError'
 import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, ChevronDown, CircleHelp, Clock3, Pencil, Save, TriangleAlert } from 'lucide-react'
@@ -132,9 +133,11 @@ function CalendarDatesCard({ api, feedId, services, onChanged, onUnauthorized }:
   )
 }
 
-export function ServicesEditor({ api, feedId, onChanged, onUnauthorized }: EditorProps) {
+export function ServicesEditor({ api, feedId, onChanged, onUnauthorized, adminAgency }: EditorProps & { adminAgency?: string }) {
   const [attempt, setAttempt] = useState(0)
   const [services, setServices] = useState<AdminService[] | null>(null)
+  const [review, setReview] = useState(0)
+  const [recovered, setRecovered] = useState(false)
   const [special, setSpecial] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
@@ -177,8 +180,17 @@ export function ServicesEditor({ api, feedId, onChanged, onUnauthorized }: Edito
           <button type="button" className={`segment ${special ? 'selected' : ''}`} aria-pressed={special} onClick={() => changeSection(true)}>{t('Special days and holidays')}</button>
         </div>
       </div>
+      {recovered && <Feedback message={{ kind: 'ok', text: t('Calendar saved to the draft. Check the changes before publishing.') }} />}
+      <CalendarRecovery key={review} adminAgency={adminAgency} api={api} feedId={feedId} onUnauthorized={onUnauthorized} onChanged={() => {
+        setSaved(null)
+        setRecovered(true)
+        setEditing(null)
+        setReview(review + 1)
+        setAttempt(attempt + 1)
+        onChanged()
+      }} />
       {special ? (
-        <CalendarDatesCard api={api} feedId={feedId} services={services} onChanged={onChanged} onUnauthorized={onUnauthorized} />
+        <CalendarDatesCard api={api} feedId={feedId} services={services} onChanged={() => { setReview(review + 1); onChanged() }} onUnauthorized={onUnauthorized} />
       ) : (
         <>
           {(expired > 0 || soon > 0) && (
@@ -208,6 +220,8 @@ export function ServicesEditor({ api, feedId, onChanged, onUnauthorized }: Edito
                   onCancel={() => void leaveUnsaved(confirm, () => setEditing(null))}
                   onSaved={(updated) => {
                     setServices(services.map((item) => item.id === updated.id ? updated : item))
+                    setRecovered(false)
+                    setReview(review + 1)
                     setSaved(updated.id)
                     setEditing(null)
                     onChanged()

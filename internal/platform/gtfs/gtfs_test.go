@@ -25,13 +25,13 @@ func zipOf(t *testing.T, files map[string]string) *zip.Reader {
 
 func TestRowsAndRewrite(t *testing.T) {
 	zr := zipOf(t, map[string]string{
-		"stops.txt": "\xEF\xBB\xBFstop_id,stop_name, stop_lat\r\n\r\nS1, \"Konak, İzmir\",38.4\nS2,\"Say \"\"hi\"\"\"\nS3,Line\n",
+		"stops.txt": "\xEF\xBB\xBFstop_id,stop_name, stop_lat\r\n\r\nS1, \"Merkez, Örnekşehir\",45.6\nS2,\"Say \"\"hi\"\"\"\nS3,Line\n",
 	})
 	var got []map[string]string
 	if err := Rows(zr, "stops.txt", func(r map[string]string) error { got = append(got, r); return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 3 || got[0]["stop_name"] != "Konak, İzmir" || got[0]["stop_lat"] != "38.4" || got[1]["stop_name"] != `Say "hi"` || got[1]["stop_lat"] != "" {
+	if len(got) != 3 || got[0]["stop_name"] != "Merkez, Örnekşehir" || got[0]["stop_lat"] != "45.6" || got[1]["stop_name"] != `Say "hi"` || got[1]["stop_lat"] != "" {
 		t.Fatalf("rows %v", got)
 	}
 	if err := Rows(zr, "missing.txt", func(map[string]string) error { t.Fatal("row"); return nil }); err != nil {
@@ -48,7 +48,7 @@ func TestRowsAndRewrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "stop_id,stop_name,stop_lat,tl_approximate\nS1,\"KONAK, İZMIR\",38.4,\nS2,\"SAY \"\"HI\"\"\",,\nS4,,,1\n"
+	want := "stop_id,stop_name,stop_lat,tl_approximate\nS1,\"MERKEZ, ÖRNEKŞEHIR\",45.6,\nS2,\"SAY \"\"HI\"\"\",,\nS4,,,1\n"
 	if out.String() != want {
 		t.Fatalf("rewrite:\n%s", out.String())
 	}

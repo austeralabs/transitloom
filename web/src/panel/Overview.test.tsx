@@ -5,7 +5,7 @@ import { Overview } from './Overview'
 
 const agency: AdminFeed = {
   id: 'rail', name: 'Metro', status: 'accepted', checkedFor: '2026-12-16',
-  rejectionCode: null, rejectionText: null, serviceStart: null, serviceEnd: null,
+  rejectionCode: null, rejectionText: null, serviceStart: null, serviceEnd: '2999-12-31',
   errors: 0, warnings: 0, corrected: false, unpublished: false, published: false, realtime: false,
 }
 
@@ -18,9 +18,9 @@ function overview(feeds: AdminFeed[], isAdmin = true, publishingPage = false) {
 }
 
 it('puts agencies with errors first and links to the relevant check', () => {
-  const page = overview([agency, { ...agency, name: 'İZBAN', id: 'izban', status: 'rejected', errors: 60, serviceEnd: '2025-01-01' }])
-  expect(page.indexOf('İZBAN')).toBeLessThan(page.indexOf('Metro'))
-  expect(page).toContain('href="#feed/izban/status"')
+  const page = overview([agency, { ...agency, name: 'Regional Rail', id: 'regional-rail', status: 'rejected', errors: 60, serviceEnd: '2025-01-01' }])
+  expect(page.indexOf('Regional Rail')).toBeLessThan(page.indexOf('Metro'))
+  expect(page).toContain('href="#feed/regional-rail/status"')
   expect(page).toContain('60 errors')
   expect(page).toContain('Expired')
 })
@@ -72,4 +72,13 @@ it('keeps expired service in the review list while its earlier publication is li
   const page = overview([{ ...agency, published: true, serviceEnd: '2020-01-01' }], true, true)
   expect(page).toContain('href="#feed/rail/status"')
   expect(page).toContain('Expired')
+})
+
+it('does not treat a file without a service end as publishable even when validation passed', () => {
+  const missing = { ...agency, serviceEnd: null }
+  const page = overview([missing])
+  expect(page).toContain('href="#feed/rail/dates"')
+  expect(page).toContain('Check calendar coverage')
+  expect(page).not.toContain('>Passed<')
+  expect(overview([missing], true, true)).not.toContain('Review first publication')
 })

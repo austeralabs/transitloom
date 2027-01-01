@@ -182,9 +182,17 @@ func (p fakePublishing) ActiveRelease(context.Context, string) (*publishing.Rele
 
 func (p fakePublishing) FeedFile(string, int, string) string { return p.live }
 
-type fakeAudit struct{ actions []string }
+type fakeAudit struct {
+	actions                []string
+	actor, subject, feedID string
+	details                any
+}
 
-func (a *fakeAudit) Record(_ context.Context, _, _ string, _ *string, action, _ string, _ any) error {
+func (a *fakeAudit) Record(_ context.Context, _ string, actor string, feedID *string, action, subject string, details any) error {
+	a.actor, a.subject, a.details = actor, subject, details
+	if feedID != nil {
+		a.feedID = *feedID
+	}
 	a.actions = append(a.actions, action)
 	return nil
 }

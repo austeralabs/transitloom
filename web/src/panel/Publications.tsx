@@ -20,7 +20,7 @@ export function Publications({ feeds, isAdmin, canOpenDomain, busy, publishing, 
   const first = published.length === 0
   const needsReview = (feed: AdminFeed) => feed.unpublished || !feed.published || feedHealth(feed).tone === 'bad'
   const review = feeds.filter(needsReview).sort((a, b) => Number(b.unpublished) - Number(a.unpublished))
-  const hasChanges = drafts.length > 0 || (first && feeds.some(feed => feed.status === 'accepted'))
+  const hasChanges = drafts.length > 0 || (first && feeds.some(feed => feed.status === 'accepted' && feedHealth(feed).tone !== 'bad'))
 
   return (
     <div className="publication-grid">

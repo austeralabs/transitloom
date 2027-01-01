@@ -641,7 +641,7 @@ export function PanelApp() {
                   onOpen={(next) => showTab(next, next === 'trips' ? 'status' : null)}
                   onCheck={() => void act('check', async () => {
                     const result = await api.check(selectedId)
-                    return result.status === 'accepted'
+                    return result.status === 'accepted' && feedHealth(result).tone !== 'bad'
                       ? t('Check complete. No blocking errors found.')
                       : { kind: 'error', text: t('Check complete. Publishing is still blocked. Review the results below.') }
                   })}
@@ -659,7 +659,7 @@ export function PanelApp() {
                 </div>
               )}
               {tab === 'live' && <RealtimeEditor key={selectedId} api={api} feedId={selectedId} initialUrl={detail.realtimeUrl} onChanged={changed} onUnauthorized={handleUnauthorized} />}
-              {detail.hasFile && tab === 'dates' && <ServicesEditor key={selectedId} api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
+              {detail.hasFile && tab === 'dates' && <ServicesEditor key={selectedId} adminAgency={user.role === 'admin' ? feed.name : undefined} api={api} feedId={selectedId} onChanged={changed} onUnauthorized={handleUnauthorized} />}
               {detail.hasFile && tab === 'trips' && (
                 <TripsEditor
                   key={scopedLine?.id ?? selectedId}

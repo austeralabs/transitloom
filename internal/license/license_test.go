@@ -11,7 +11,7 @@ func TestIssueAndVerify(t *testing.T) {
 	seed := make([]byte, ed25519.SeedSize)
 	seed[0] = 1
 	key := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
-	p := Payload{Organization: "İzmir", Email: "a@b.org", IssuedAt: time.Unix(0, 0).UTC(), ExpiresAt: time.Unix(1e9, 0).UTC()}
+	p := Payload{Organization: "Örnekşehir", Email: "a@b.org", IssuedAt: time.Unix(0, 0).UTC(), ExpiresAt: time.Unix(1e9, 0).UTC()}
 
 	token, err := Issue(seed, p)
 	if err != nil {

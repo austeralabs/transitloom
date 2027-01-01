@@ -69,7 +69,7 @@ func TestSignInCookieAndSignOut(t *testing.T) {
 		CityName  string   `json:"cityName"`
 		FeedNames []string `json:"feedNames"`
 	}
-	if err := json.Unmarshal(me.Body.Bytes(), &body); err != nil || me.Code != http.StatusOK || body.Email != "a@test.org" || body.Role != auth.RoleAdmin || body.CityName != "İzmir" || body.FeedNames == nil {
+	if err := json.Unmarshal(me.Body.Bytes(), &body); err != nil || me.Code != http.StatusOK || body.Email != "a@test.org" || body.Role != auth.RoleAdmin || body.CityName != "Örnekşehir" || body.FeedNames == nil {
 		t.Fatalf("me: %d %s", me.Code, me.Body)
 	}
 

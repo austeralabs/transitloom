@@ -156,8 +156,14 @@ func Rewrite(in *zip.File, out io.Writer, extra []string, change func(map[string
 	if err != nil {
 		return err
 	}
-	if add != nil && header != nil {
-		for _, row := range add() {
+	if add != nil && (header != nil || len(extra) > 0) {
+		rows := add()
+		// A zero-record file has no header. The supplied columns describe
+		// the full rows being added, just as for a missing file.
+		if header == nil && len(rows) > 0 {
+			return Write(out, extra, rows)
+		}
+		for _, row := range rows {
 			if err := w.Write(line(header, row)); err != nil {
 				return err
 			}
