@@ -292,7 +292,7 @@ func (f *fixture) addCheck(name string, status feeds.Status, serviceEnd *time.Ti
 		writeZip(f.t, path, "")
 		stored = rel
 	}
-	end := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2999, 12, 31, 0, 0, 0, 0, time.UTC)
 	if serviceEnd != nil {
 		end = *serviceEnd
 	}
