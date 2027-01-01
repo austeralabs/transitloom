@@ -56,6 +56,30 @@ func ModeNames() string {
 	return strings.Join(names, ", ")
 }
 
+// FromMOTIS recognizes public transport legs. Only MOTIS's explicit OTHER
+// class is transit. Walking, private vehicles and unknown values are not.
+func FromMOTIS(mode string) (Mode, bool) {
+	switch mode {
+	case "BUS", "COACH":
+		return Bus, true
+	case "SUBWAY", "METRO":
+		return Subway, true
+	case "TRAM":
+		return Tram, true
+	case "FERRY":
+		return Ferry, true
+	case "RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "SUBURBAN":
+		return Rail, true
+	case "FUNICULAR", "CABLE_CAR":
+		return Funicular, true
+	case "AERIAL_LIFT", "AREAL_LIFT":
+		return AerialLift, true
+	case "OTHER":
+		return Other, true
+	}
+	return "", false
+}
+
 // FromRouteType is the mode a GTFS route type ends up in, matching how MOTIS 2.11 classes it (measured with a
 // trial feed of each type: a monorail is "other", a cable tram a funicular). ok is false for types no mode
 // covers, such as air and demand-responsive services.

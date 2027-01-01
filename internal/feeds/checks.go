@@ -548,10 +548,12 @@ func (m *Module) Versions(ctx context.Context, cityID string, versions []Version
 	for _, v := range versions {
 		var stored string
 		var realtime *string
-		err := m.pool.QueryRow(ctx, `SELECT c.stored_path, f.realtime_url FROM feeds.checks c
+		var end *time.Time
+		err := m.pool.QueryRow(ctx, `SELECT c.stored_path, f.realtime_url, c.service_end FROM feeds.checks c
 			JOIN feeds.feeds f ON f.id = c.feed_id
-			WHERE c.sha256 = $1 AND c.stored_path IS NOT NULL AND f.city_id = $2 AND f.name = $3 LIMIT 1`,
-			v.SHA256, cityID, v.Name).Scan(&stored, &realtime)
+			WHERE c.sha256 = $1 AND c.stored_path IS NOT NULL AND f.city_id = $2 AND f.name = $3
+			ORDER BY (c.status = 'accepted') DESC, (c.service_end IS NOT NULL) DESC, c.checked_at DESC LIMIT 1`,
+			v.SHA256, cityID, v.Name).Scan(&stored, &realtime, &end)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, nil
 		}
@@ -562,7 +564,7 @@ func (m *Module) Versions(ctx context.Context, cityID string, versions []Version
 		if _, err := os.Stat(path); err != nil {
 			return nil, false, nil
 		}
-		feeds = append(feeds, PublishableFeed{Name: v.Name, Path: path, SHA256: v.SHA256, RealtimeURL: realtime})
+		feeds = append(feeds, PublishableFeed{Name: v.Name, Path: path, SHA256: v.SHA256, ServiceEnd: end, RealtimeURL: realtime})
 	}
 	return feeds, true, nil
 }

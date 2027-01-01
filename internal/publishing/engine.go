@@ -4,9 +4,9 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"math"
 	"net"
 	"net/http"
@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/austeralabs/transitloom/internal/cities"
@@ -115,118 +116,222 @@ func copyFile(src, dst string) error {
 
 type corridor struct{ from, to string }
 
+type planResponse struct {
+	Itineraries []planItinerary `json:"itineraries"`
+}
+
+type planItinerary struct {
+	Duration int       `json:"duration"`
+	Legs     []planLeg `json:"legs"`
+}
+
+type planLeg struct {
+	Mode      string    `json:"mode"`
+	From      planPlace `json:"from"`
+	To        planPlace `json:"to"`
+	RouteID   string    `json:"routeId"`
+	TripID    string    `json:"tripId"`
+	Cancelled bool      `json:"cancelled"`
+}
+
+type planPlace struct {
+	StopID string `json:"stopId"`
+}
+
+type engineStatusError int
+
+func (e engineStatusError) Error() string { return fmt.Sprintf("engine answered %d", int(e)) }
+
+// feedPrefixOf extracts the "feed<N>_" dataset prefix from a MOTIS identifier, or "" when it has none.
+func feedPrefixOf(id string) string {
+	if !strings.HasPrefix(id, "feed") {
+		return ""
+	}
+	i := len("feed")
+	for i < len(id) && id[i] >= '0' && id[i] <= '9' {
+		i++
+	}
+	if i == len("feed") || i >= len(id) || id[i] != '_' || i+1 >= len(id) {
+		return ""
+	}
+	return id[:i+1]
+}
+
+// legFeedPrefix returns the single "feed<N>_" dataset a transit leg belongs to, or "" when it cannot be
+// attributed to one dataset (missing, unprefixed or conflicting identifiers).
+func legFeedPrefix(leg planLeg) string {
+	// MOTIS can qualify the trip ID with the service date and start time.
+	tripID := leg.TripID
+	if date, rest, ok := strings.Cut(tripID, "_"); ok && len(date) == 8 && !strings.HasPrefix(date, "feed") {
+		if clock, id, ok := strings.Cut(rest, "_"); ok && len(clock) == 5 && clock[2] == ':' {
+			tripID = id
+		}
+	}
+	found := ""
+	for _, id := range []string{leg.RouteID, tripID, leg.From.StopID, leg.To.StopID} {
+		if id == "" {
+			continue
+		}
+		prefix := feedPrefixOf(id)
+		if prefix == "" || (found != "" && prefix != found) {
+			return ""
+		}
+		found = prefix
+	}
+	return found
+}
+
+// validTransitItinerary reports whether it is an uncancelled transit trip whose non-walk legs are all real,
+// feed-attributed transit legs. When feedPrefix is non-empty, at least one transit leg must belong to that feed.
+func validTransitItinerary(it planItinerary, feedPrefix string) bool {
+	matchedFeed := false
+	for _, leg := range it.Legs {
+		if leg.Cancelled {
+			return false
+		}
+		if leg.Mode == "WALK" {
+			continue
+		}
+		if _, ok := cities.FromMOTIS(leg.Mode); !ok {
+			return false
+		}
+		prefix := legFeedPrefix(leg)
+		if prefix == "" {
+			return false
+		}
+		if feedPrefix == "" || prefix == feedPrefix {
+			matchedFeed = true
+		}
+	}
+	return matchedFeed
+}
+
 // planTime is the departure the checks ask for: 05:00 UTC the day after today, when the timetable has trips.
 func planTime(today time.Time) string {
 	return today.AddDate(0, 0, 1).Add(5 * time.Hour).UTC().Format("2006-01-02T15:04:05Z")
 }
 
-// findsRoute reports whether the engine plans a trip for one of the feed's sample corridors.
-func findsRoute(ctx context.Context, client *http.Client, engineURL, zipPath string, today time.Time) (bool, error) {
+// findsRoute reports whether the engine plans a real, uncancelled transit trip using feedPrefix for one of the
+// feed's sample corridors.
+func findsRoute(ctx context.Context, client *http.Client, engineURL, zipPath, feedPrefix string, today time.Time) (bool, error) {
 	corridors, err := sampleCorridors(zipPath, tripsToTry)
 	if err != nil {
 		return false, err
 	}
 	for _, c := range corridors {
-		_, ok, err := planDurations(ctx, client, engineURL, c, today)
+		duration, err := fastest(ctx, client, engineURL, c, feedPrefix, today)
 		if err != nil {
+			var status engineStatusError
+			if errors.As(err, &status) {
+				continue
+			}
 			return false, err
 		}
-		if ok {
+		if duration > 0 {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-// planDurations asks the engine for trips on a corridor. ok is false when it answers with no trip or an error status.
-func planDurations(ctx context.Context, client *http.Client, engineURL string, c corridor, today time.Time) ([]int, bool, error) {
+// fastest returns the quickest usable transit journey in seconds. Zero means
+// the engine answered successfully but offered no usable transit journey.
+func fastest(ctx context.Context, client *http.Client, engineURL string, c corridor, feedPrefix string, today time.Time) (int, error) {
 	q := url.Values{"fromPlace": {c.from}, "toPlace": {c.to}, "time": {planTime(today)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, engineURL+"/api/v5/plan?"+q.Encode(), nil)
 	if err != nil {
-		return nil, false, err
+		return 0, err
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, false, err
+		return 0, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		_, _ = io.Copy(io.Discard, res.Body)
-		return nil, false, nil
+		return 0, engineStatusError(res.StatusCode)
 	}
-	var body struct {
-		Itineraries []struct {
-			Duration int `json:"duration"`
-		} `json:"itineraries"`
+	var body planResponse
+	dec := json.NewDecoder(res.Body)
+	if err := dec.Decode(&body); err != nil {
+		return 0, err
 	}
-	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		return nil, false, err
+	if body.Itineraries == nil || dec.Decode(new(json.RawMessage)) != io.EOF {
+		return 0, errors.New("invalid plan response")
 	}
-	durations := make([]int, 0, len(body.Itineraries))
+	best := 0
 	for _, it := range body.Itineraries {
-		durations = append(durations, it.Duration)
+		if it.Duration > 0 && (best == 0 || it.Duration < best) && validTransitItinerary(it, feedPrefix) {
+			best = it.Duration
+		}
 	}
-	return durations, len(body.Itineraries) > 0, nil
+	return best, nil
 }
 
-// compareImpact asks both engines for the same sample trips and counts the corridors that were lost or got slower.
-// Nil when none of the corridors had a trip on the previous engine.
-func compareImpact(ctx context.Context, client *http.Client, previousURL, candidateURL string, files []feeds.PublishableFeed, today time.Time) (*RoutingImpact, error) {
-	var corridors []corridor
-	for _, f := range files {
-		sampled, err := sampleCorridors(f.Path, maxImpactCorridors)
+// compareImpact samples the active ZIPs so a removed corridor cannot disappear
+// from the test itself. Take one routed pair per feed per round before filling
+// the remaining budget. Connections can be served by a different feed.
+func compareImpact(ctx context.Context, client *http.Client, previousURL, candidateURL string, previousPaths []string, today time.Time) (*RoutingImpact, error) {
+	perFeed := make([][]corridor, len(previousPaths))
+	for i, path := range previousPaths {
+		sampled, err := sampleCorridors(path, maxImpactCorridors)
 		if err != nil {
 			return nil, err
 		}
-		for _, c := range sampled {
-			if !slices.Contains(corridors, c) {
-				corridors = append(corridors, c)
+		if len(sampled) == 0 {
+			return nil, fmt.Errorf("no sample corridors in active feed %d", i)
+		}
+		perFeed[i] = sampled
+	}
+
+	target := max(maxImpactCorridors, len(perFeed))
+	seen := map[corridor]bool{}
+	var impact RoutingImpact
+	maxAdded := 0
+	for impact.SampledCorridors < target {
+		start := impact.SampledCorridors
+		for i := range perFeed {
+			if impact.SampledCorridors >= target {
+				break
+			}
+			for len(perFeed[i]) > 0 {
+				c := perFeed[i][0]
+				perFeed[i] = perFeed[i][1:]
+				if seen[c] {
+					continue
+				}
+				seen[c] = true
+				before, err := fastest(ctx, client, previousURL, c, "", today)
+				if err != nil {
+					return nil, err
+				}
+				if before == 0 {
+					continue
+				}
+				after, err := fastest(ctx, client, candidateURL, c, "", today)
+				if err != nil {
+					return nil, err
+				}
+				impact.SampledCorridors++
+				switch {
+				case after == 0:
+					impact.LostCorridors++
+				case after-before >= slowerThresholdSeconds:
+					impact.SlowerCorridors++
+					maxAdded = max(maxAdded, after-before)
+				}
+				break
 			}
 		}
-	}
-	if len(corridors) > maxImpactCorridors {
-		corridors = corridors[:maxImpactCorridors]
-	}
-
-	var sampled, lost, slower, maxAdded int
-	for _, c := range corridors {
-		beforeOK, beforeSec, beforeTimed := fastest(ctx, client, previousURL, c, today)
-		if !beforeOK {
-			continue
-		}
-		sampled++
-		afterOK, afterSec, afterTimed := fastest(ctx, client, candidateURL, c, today)
-		if !afterOK {
-			lost++
-			continue
-		}
-		if beforeTimed && afterTimed && afterSec-beforeSec >= slowerThresholdSeconds {
-			slower++
-			maxAdded = max(maxAdded, afterSec-beforeSec)
+		if impact.SampledCorridors == start {
+			break
 		}
 	}
-	if sampled == 0 {
+	if impact.SampledCorridors == 0 {
 		return nil, nil
 	}
-	return &RoutingImpact{SampledCorridors: sampled, LostCorridors: lost, SlowerCorridors: slower, MaxAddedMinutes: int(math.Round(float64(maxAdded) / 60))}, nil
-}
-
-// fastest returns the quickest trip of a corridor in seconds. Errors count as no trip: the comparison must go on.
-func fastest(ctx context.Context, client *http.Client, engineURL string, c corridor, today time.Time) (hasRoute bool, seconds int, timed bool) {
-	durations, ok, err := planDurations(ctx, client, engineURL, c, today)
-	if err != nil {
-		slog.Warn("trip comparison failed", "error", err)
-		return false, 0, false
-	}
-	if !ok {
-		return false, 0, false
-	}
-	for _, d := range durations {
-		if d > 0 && (!timed || d < seconds) {
-			seconds, timed = d, true
-		}
-	}
-	return true, seconds, timed
+	impact.MaxAddedMinutes = int(math.Round(float64(maxAdded) / 60))
+	return &impact, nil
 }
 
 // sampleCorridors picks up to max corridors from a feed: each trip's first stop and its last other stop. A line

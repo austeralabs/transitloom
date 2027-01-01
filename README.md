@@ -357,16 +357,18 @@ go run ./cmd/transitloom feed-report "Demo"
 
 ## Publish to the routing engine
 
-`publish` builds a new MOTIS engine from each feed's latest accepted file and a map of the area in OpenStreetMap format. The first publish of a city records the map to use, so it is done from the command line. The exit code is 0 on success and 2 on failure.
+`publish` builds a new MOTIS engine from the eligible feed files and a map of the area in OpenStreetMap format. The command leaves pending panel drafts untouched. To publish those changes, use the panel as an administrator. The first command-line publish records the map to use. The exit code is 0 on success and 2 on failure.
 
 ```bash
 go run ./cmd/transitloom publish "Demo" /path/to/area.osm.pbf
 ```
 
 1. A rejected newer file never replaces an accepted one. Feeds with no usable file are left out and listed in the output.
-2. The new engine must load the data and find real routes for every published feed.
-3. Only then does the city switch to it. Any failure leaves the city on its current engine.
-4. The previous engine is removed after requests in flight have had time to finish.
+2. For each feed, the new engine must find a sample journey with a usable public transport leg from that feed. Walking alone, a cancelled trip or a journey served entirely by other feeds cannot pass this check (`smoke_test_failed:<feed>`).
+3. For an existing publication, the server samples stop pairs from the active release so that a connection removed from the proposed files can still be tested. It asks both engines about each pair at the same time. Losing even one sampled transit connection blocks the switch (`routing_corridors_lost`). A comparison error also blocks it (`routing_comparison_failed`). A journey that takes at least ten minutes longer is reported without blocking the switch.
+4. If a check fails, the city stays on the current engine. After a successful switch, the previous engine is removed once requests in flight have had time to finish.
+
+These checks sample journeys. A successful publication does not guarantee coverage of every stop pair or departure. During disaster recovery, `republish-all` rebuilds the exact active data and checks each feed without requiring the previous engine to be available.
 
 The validator and the engines run inside the server image: the MobilityData validator is a Java program, and each MOTIS engine is a process of its own, supervised as described under "Run on a server". `TRANSITLOOM_DATA_DIR` sets the persistent directory for feeds, maps and releases (`/data` in the container).
 
@@ -502,7 +504,9 @@ On another host, for a feed that is not published, or for an unknown id, all of 
 
 ## Keep data current
 
-`refresh-all` re-checks every feed of every published city from its last source. It publishes only if the accepted data changed or the engine is over 30 days old, and it keeps the running engine if anything fails. The exit code is 0 when all cities are fine, 2 otherwise.
+`refresh-all` re-checks sources for published cities. A pending draft stays out of the nightly release even if it passed validation. If a source changes and the corrected file fails validation, the agency keeps its currently published file while its service period remains valid. An agency with no previous release stays offline in either case. Other agencies can still update.
+
+The engine rebuilds when the selected files change or the engine is over 30 days old. A failed build leaves the running engine in place. The exit code is 0 when all cities are fine, 2 otherwise.
 
 ```bash
 go run ./cmd/transitloom refresh-all

@@ -116,23 +116,11 @@ func placeType(engineType string) string {
 
 // publicMode turns an engine mode into the name the API uses; anything unknown is "other".
 func publicMode(mode string) string {
-	switch mode {
-	case "WALK":
+	if mode == "WALK" {
 		return "walk"
-	case "BUS", "COACH":
-		return "bus"
-	case "SUBWAY", "METRO":
-		return "subway"
-	case "TRAM":
-		return "tram"
-	case "FERRY":
-		return "ferry"
-	case "RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "SUBURBAN":
-		return "rail"
-	case "FUNICULAR", "CABLE_CAR":
-		return "funicular"
-	case "AERIAL_LIFT", "AREAL_LIFT":
-		return "aeriallift"
+	}
+	if transit, ok := cities.FromMOTIS(mode); ok {
+		return transit.Lower()
 	}
 	return "other"
 }

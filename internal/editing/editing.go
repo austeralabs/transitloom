@@ -191,26 +191,44 @@ func (m *Module) CountEdits(ctx context.Context, feedID string) (int, error) {
 
 // UnpublishedFeeds returns the set of the given feeds that have changes riders do not see yet.
 func (m *Module) UnpublishedFeeds(ctx context.Context, feedIDs []string) (map[string]bool, error) {
-	rows, err := m.pool.Query(ctx, `SELECT feed_id::text FROM editing.edits
-		WHERE feed_id = ANY($1::uuid[]) AND file = $2 AND row_id = $3`, validIDs(feedIDs), repairsFile, unpublishedFlag)
+	revisions, err := m.DraftRevisions(ctx, feedIDs)
 	if err != nil {
 		return nil, err
 	}
-	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]bool, len(found))
-	for _, id := range found {
+	out := make(map[string]bool, len(revisions))
+	for id := range revisions {
 		out[id] = true
 	}
 	return out, nil
 }
 
-// MarkPublished clears the unpublished mark of the feeds, after their changes went out to riders.
-func (m *Module) MarkPublished(ctx context.Context, feedIDs []string) error {
-	_, err := m.pool.Exec(ctx, `DELETE FROM editing.edits
+// DraftRevisions identifies the pending edits at the start of a publish. Older markers contain {}.
+func (m *Module) DraftRevisions(ctx context.Context, feedIDs []string) (map[string]string, error) {
+	rows, err := m.pool.Query(ctx, `SELECT feed_id::text, values::text FROM editing.edits
 		WHERE feed_id = ANY($1::uuid[]) AND file = $2 AND row_id = $3`, validIDs(feedIDs), repairsFile, unpublishedFlag)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]string)
+	for rows.Next() {
+		var id, revision string
+		if err := rows.Scan(&id, &revision); err != nil {
+			return nil, err
+		}
+		out[id] = revision
+	}
+	return out, rows.Err()
+}
+
+// MarkPublished leaves edits made while the engine was building pending for the next approval.
+func (m *Module) MarkPublished(ctx context.Context, revisions map[string]string) error {
+	if len(revisions) == 0 {
+		return nil
+	}
+	_, err := m.pool.Exec(ctx, `DELETE FROM editing.edits e USING jsonb_each_text($1::jsonb) AS draft
+		WHERE e.feed_id = draft.key::uuid AND e.file = $2 AND e.row_id = $3 AND e.values = draft.value::jsonb`,
+		revisions, repairsFile, unpublishedFlag)
 	return err
 }
 
@@ -232,7 +250,7 @@ func (m *Module) change(ctx context.Context, feedID string, fn func(pgx.Tx) erro
 }
 
 func markUnpublished(ctx context.Context, tx pgx.Tx, feedID string) error {
-	return insertIfMissing(ctx, tx, feedID, repairsFile, unpublishedFlag, "{}")
+	return replace(ctx, tx, feedID, repairsFile, unpublishedFlag, `{"revision":"`+ids.New()+`"}`)
 }
 
 // merge stores values over the row's stored values, column by column, as a correction is applied over the file.

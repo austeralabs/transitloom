@@ -21,6 +21,18 @@ func TestModes(t *testing.T) {
 	}
 }
 
+func TestMOTISTransitModes(t *testing.T) {
+	for input, want := range map[string]Mode{
+		"BUS": Bus, "COACH": Bus, "METRO": Subway, "TRAM": Tram, "RAIL": Rail,
+		"REGIONAL_RAIL": Rail, "FERRY": Ferry, "CABLE_CAR": Funicular, "AREAL_LIFT": AerialLift,
+		"OTHER": Other, "": "", "WALK": "", "CAR": "", "BIKE": "", "TAXI": "", "UNKNOWN": "",
+	} {
+		if got, ok := FromMOTIS(input); got != want || ok != (want != "") {
+			t.Errorf("FromMOTIS(%q) = %q, %t, want %q", input, got, ok, want)
+		}
+	}
+}
+
 func TestHost(t *testing.T) {
 	if h, ok := NormalHost(" Harita.Example.ORG "); !ok || h != "harita.example.org" {
 		t.Fatalf("NormalHost = %q %v", h, ok)

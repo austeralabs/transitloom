@@ -33,29 +33,46 @@ const validatorReport = `{"summary":{"feedInfo":{"feedServiceWindowStart":"2026-
 type fakeEditor struct {
 	mu          sync.Mutex
 	unpublished map[string]bool
+	edits       map[string]int
+	buildFn     func(ctx context.Context, feedID string) (string, error)
 	published   []string
 }
 
-func (e *fakeEditor) Build(context.Context, string) (string, error) { return "", nil }
+func (e *fakeEditor) Build(ctx context.Context, feedID string) (string, error) {
+	e.mu.Lock()
+	fn := e.buildFn
+	e.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, feedID)
+	}
+	return "", nil
+}
 
-func (e *fakeEditor) CountEdits(context.Context, string) (int, error) { return 0, nil }
-
-func (e *fakeEditor) UnpublishedFeeds(_ context.Context, feedIDs []string) (map[string]bool, error) {
+func (e *fakeEditor) CountEdits(_ context.Context, feedID string) (int, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := map[string]bool{}
+	return e.edits[feedID], nil
+}
+
+func (e *fakeEditor) DraftRevisions(_ context.Context, feedIDs []string) (map[string]string, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := map[string]string{}
 	for _, id := range feedIDs {
 		if e.unpublished[id] {
-			out[id] = true
+			out[id] = "draft"
 		}
 	}
 	return out, nil
 }
 
-func (e *fakeEditor) MarkPublished(_ context.Context, feedIDs []string) error {
+func (e *fakeEditor) MarkPublished(_ context.Context, revisions map[string]string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.published = append(e.published, feedIDs...)
+	for id := range revisions {
+		e.published = append(e.published, id)
+		delete(e.unpublished, id)
+	}
 	return nil
 }
 
@@ -66,12 +83,14 @@ type fakeEngine struct {
 	ready       bool
 	itineraries int
 	duration    int
+	feeds       []string
+	planFn      func(url.Values) (int, string)
 	plans       []url.Values
 }
 
 func newFakeEngine(t *testing.T) *fakeEngine {
 	t.Helper()
-	e := &fakeEngine{ready: true, itineraries: 1}
+	e := &fakeEngine{ready: true, itineraries: 1, duration: 600, feeds: []string{"feed0_"}}
 	e.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.mu.Lock()
 		defer e.mu.Unlock()
@@ -84,9 +103,17 @@ func newFakeEngine(t *testing.T) *fakeEngine {
 			w.Write([]byte("{}"))
 		case "/api/v5/plan":
 			e.plans = append(e.plans, r.URL.Query())
-			items := make([]string, 0, e.itineraries)
-			for i := 0; i < e.itineraries; i++ {
-				items = append(items, fmt.Sprintf(`{"duration":%d}`, e.duration))
+			if e.planFn != nil {
+				status, body := e.planFn(r.URL.Query())
+				w.WriteHeader(status)
+				w.Write([]byte(body))
+				return
+			}
+			items := make([]string, 0, e.itineraries*len(e.feeds))
+			for _, prefix := range e.feeds {
+				for i := 0; i < e.itineraries; i++ {
+					items = append(items, transitItineraryJSON(e.duration, "BUS", prefix))
+				}
 			}
 			w.Write([]byte(`{"itineraries":[` + strings.Join(items, ",") + `]}`))
 		default:
@@ -95,6 +122,19 @@ func newFakeEngine(t *testing.T) *fakeEngine {
 	}))
 	t.Cleanup(e.srv.Close)
 	return e
+}
+
+func transitItineraryJSON(duration int, mode, feedPrefix string) string {
+	return fmt.Sprintf(`{"duration":%d,"legs":[{"mode":"WALK","duration":120,"from":{"name":"START"},"to":{"name":"Stop 1","stopId":"%ss1"}},{"mode":%q,"duration":%d,"routeId":"%sr1","tripId":"%st1","from":{"name":"Stop 1","stopId":"%ss1"},"to":{"name":"Stop 3","stopId":"%ss3"}}]}`,
+		duration, feedPrefix, mode, duration, feedPrefix, feedPrefix, feedPrefix, feedPrefix)
+}
+
+func transitPlanJSON(duration int, mode, feedPrefix string) string {
+	return `{"itineraries":[` + transitItineraryJSON(duration, mode, feedPrefix) + `]}`
+}
+
+func walkOnlyPlanJSON(duration int) string {
+	return fmt.Sprintf(`{"itineraries":[{"duration":%d,"legs":[{"mode":"WALK","duration":%d,"from":{"name":"START"},"to":{"name":"Stop","stopId":"feed0_s1"}}]}]}`, duration, duration)
 }
 
 func (e *fakeEngine) planQueries() []url.Values {
@@ -198,7 +238,7 @@ func setup(t *testing.T) *fixture {
 		cfg:     cfg,
 		cities:  store,
 		feeds:   feeds.New(pool, cfg),
-		editor:  &fakeEditor{unpublished: map[string]bool{}},
+		editor:  &fakeEditor{unpublished: map[string]bool{}, edits: map[string]int{}},
 		city:    city.ID,
 		mapPath: filepath.Join(root, "map.osm.pbf"),
 		source:  filepath.Join(root, "source.zip"),
@@ -280,6 +320,11 @@ func (f *fixture) feed(name string) string {
 // addCheck records a check of a feed without validating a file. A rejected check has no file.
 func (f *fixture) addCheck(name string, status feeds.Status, serviceEnd *time.Time) string {
 	f.t.Helper()
+	return f.addCustomCheck(name, status, serviceEnd, nil)
+}
+
+func (f *fixture) addCustomCheck(name string, status feeds.Status, serviceEnd *time.Time, zipFiles map[string]string) string {
+	f.t.Helper()
 	feedID := f.feed(name)
 	sha := fmt.Sprintf("%064x", time.Now().UnixNano())
 	var stored any
@@ -289,10 +334,14 @@ func (f *fixture) addCheck(name string, status feeds.Status, serviceEnd *time.Ti
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			f.t.Fatal(err)
 		}
-		writeZip(f.t, path, "")
+		if zipFiles != nil {
+			writeZipFiles(f.t, path, zipFiles)
+		} else {
+			writeZip(f.t, path, "")
+		}
 		stored = rel
 	}
-	end := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2999, 12, 31, 0, 0, 0, 0, time.UTC)
 	if serviceEnd != nil {
 		end = *serviceEnd
 	}
@@ -781,4 +830,193 @@ func (f *fixture) insertRelease(status, engine string) *Release {
 		f.t.Fatal(err)
 	}
 	return r
+}
+
+func TestSmokeCheckRequiresTransitFromEachFeed(t *testing.T) {
+	for _, tc := range []struct{ name, body, failed string }{
+		{"walk only", walkOnlyPlanJSON(900), "bus"},
+		{"car", transitPlanJSON(600, "CAR", "feed0_"), "bus"},
+		{"empty legs", `{"itineraries":[{"duration":600,"legs":[]}]}`, "bus"},
+		{"cancelled", `{"itineraries":[{"duration":600,"legs":[{"mode":"BUS","routeId":"feed0_r1","cancelled":true}]}]}`, "bus"},
+		{"unknown mode", transitPlanJSON(600, "TELEPORT", "feed0_"), "bus"},
+		{"other feed", transitPlanJSON(600, "BUS", "feed0_"), "train"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setup(t)
+			f.addCheck("bus", feeds.Accepted, nil)
+			f.addCheck("train", feeds.Accepted, nil)
+			f.engine.set(func(e *fakeEngine) {
+				e.planFn = func(url.Values) (int, string) { return http.StatusOK, tc.body }
+			})
+			rel := f.publish()
+			if rel.Status != StatusFailed || rel.Error != errSmokeTestFailed+":"+tc.failed ||
+				f.cityEngine() != "http://original.test" || !hasPrefix(f.callLog(), "stop "+rel.EngineName) {
+				t.Fatalf("release %+v, calls %v", rel, f.callLog())
+			}
+		})
+	}
+}
+
+func TestLostCorridorsFailPublishBeforeSetEngineAndPersistImpact(t *testing.T) {
+	f := setup(t)
+	f.addCustomCheck("tokyo-bus", feeds.Accepted, nil, map[string]string{
+		"stops.txt":      "stop_id,stop_lat,stop_lon\nb1,35.68,139.76\nb2,35.69,139.77\n",
+		"stop_times.txt": "trip_id,stop_id,stop_sequence\ntb1,b1,1\ntb1,b2,2\n",
+	})
+	f.addCustomCheck("tokyo-train", feeds.Accepted, nil, map[string]string{
+		"stops.txt":      "stop_id,stop_lat,stop_lon\nr1,35.70,139.70\nr2,35.71,139.71\n",
+		"stop_times.txt": "trip_id,stop_id,stop_sequence\ntr1,r1,1\ntr1,r2,2\n",
+	})
+	f.engine.set(func(e *fakeEngine) {
+		e.planFn = func(q url.Values) (int, string) {
+			switch q.Get("fromPlace") {
+			case "35.68,139.76":
+				return http.StatusOK, transitPlanJSON(900, "BUS", "feed0_")
+			case "35.7,139.7":
+				return http.StatusOK, transitPlanJSON(1200, "REGIONAL_RAIL", "feed1_")
+			default:
+				return http.StatusOK, `{"itineraries":[]}`
+			}
+		}
+	})
+	first := f.publish()
+	if first.Status != StatusActive {
+		t.Fatalf("first publish: %+v", first)
+	}
+
+	// Expire tokyo-train so the candidate drops it completely while tokyo-bus still passes smoke test.
+	end := today.AddDate(0, 0, -1)
+	if _, err := f.pool.Exec(f.ctx, `UPDATE feeds.checks SET service_end = $1 WHERE feed_id = $2`, end, f.feed("tokyo-train")); err != nil {
+		t.Fatal(err)
+	}
+	candidate := newFakeEngine(t)
+	candidate.set(func(e *fakeEngine) {
+		e.planFn = func(q url.Values) (int, string) {
+			if q.Get("fromPlace") == "35.68,139.76" {
+				return http.StatusOK, transitPlanJSON(900, "BUS", "feed0_")
+			}
+			// Walk-only on the dropped train corridor must still count as lost.
+			return http.StatusOK, walkOnlyPlanJSON(3000)
+		}
+	})
+	f.writeScript(0, candidate.srv.URL)
+	f.resetCalls()
+
+	second := f.publish()
+	if second.Status != StatusFailed || second.Error != errRoutingCorridorsLost {
+		t.Fatalf("second %+v, want failed with %s", second, errRoutingCorridorsLost)
+	}
+	wantImpact := RoutingImpact{SampledCorridors: 2, LostCorridors: 1, SlowerCorridors: 0, MaxAddedMinutes: 0}
+	if second.Impact == nil || *second.Impact != wantImpact {
+		t.Fatalf("impact %+v, want %+v", second.Impact, wantImpact)
+	}
+	if f.cityEngine() != f.engine.srv.URL {
+		t.Fatalf("city switched despite lost corridors: %s", f.cityEngine())
+	}
+	if f.releaseStatus(first.ID) != StatusActive {
+		t.Fatalf("previous release status %s, want active", f.releaseStatus(first.ID))
+	}
+	if !hasPrefix(f.callLog(), "stop "+second.EngineName) {
+		t.Fatalf("candidate not retired: %v", f.callLog())
+	}
+
+	// Verify the failed release and its impact were persisted in Postgres.
+	stored, err := scanRelease(f.pool.QueryRow(f.ctx, `SELECT `+releaseColumns+` FROM publishing.releases WHERE id = $1`, second.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Status != StatusFailed || stored.Error != errRoutingCorridorsLost || stored.Impact == nil || *stored.Impact != wantImpact {
+		t.Fatalf("stored release %+v (impact %+v)", stored, stored.Impact)
+	}
+}
+
+func TestComparisonFailureStopsPublishWithRoutingComparisonFailed(t *testing.T) {
+	cases := []struct {
+		name    string
+		breakFn func(t *testing.T, f *fixture, first *Release)
+	}{
+		{
+			name: "previous engine returns 500",
+			breakFn: func(_ *testing.T, f *fixture, _ *Release) {
+				f.engine.set(func(e *fakeEngine) {
+					e.planFn = func(url.Values) (int, string) { return http.StatusInternalServerError, "boom" }
+				})
+			},
+		},
+		{
+			name: "previous engine unreachable",
+			breakFn: func(_ *testing.T, f *fixture, _ *Release) {
+				f.engine.srv.Close()
+			},
+		},
+		{
+			name: "previous immutable feed zip missing",
+			breakFn: func(t *testing.T, f *fixture, first *Release) {
+				if err := os.Remove(f.m.FeedFile(first.ID, 0, first.Feeds[0].Sha256)); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setup(t)
+			f.addCheck("bus", feeds.Accepted, nil)
+			first := f.publish()
+			if first.Status != StatusActive {
+				t.Fatalf("first %+v", first)
+			}
+			tc.breakFn(t, f, first)
+
+			candidate := newFakeEngine(t)
+			f.writeScript(0, candidate.srv.URL)
+			f.resetCalls()
+
+			second := f.publish()
+			if second.Status != StatusFailed || second.Error != errRoutingComparisonFailed {
+				t.Fatalf("second %+v, want failed with %s", second, errRoutingComparisonFailed)
+			}
+			if f.cityEngine() != first.EngineURL {
+				t.Fatalf("city moved to %s", f.cityEngine())
+			}
+			if f.releaseStatus(first.ID) != StatusActive {
+				t.Fatalf("first status %s", f.releaseStatus(first.ID))
+			}
+			if !hasPrefix(f.callLog(), "stop "+second.EngineName) {
+				t.Fatalf("candidate not retired: %v", f.callLog())
+			}
+		})
+	}
+}
+
+func TestRebuildActiveSucceedsWithoutPreviousEngineOrReleaseFiles(t *testing.T) {
+	f := setup(t)
+	f.addCheck("bus", feeds.Accepted, nil)
+	first := f.publish()
+	if first.Status != StatusActive {
+		t.Fatalf("first %+v", first)
+	}
+	// Simulate disaster recovery: old engine is dead and old release directory (with its feed zips) is gone.
+	f.engine.srv.Close()
+	if err := os.RemoveAll(f.releaseDir(first.ID)); err != nil {
+		t.Fatal(err)
+	}
+
+	rebuiltEngine := newFakeEngine(t)
+	f.writeScript(0, rebuiltEngine.srv.URL)
+
+	rebuilt, err := f.m.RebuildActive(f.ctx, f.city, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rebuilt.Status != StatusActive || rebuilt.EngineURL != rebuiltEngine.srv.URL || rebuilt.Impact != nil {
+		t.Fatalf("rebuilt %+v", rebuilt)
+	}
+	if f.cityEngine() != rebuiltEngine.srv.URL {
+		t.Fatalf("city engine %s, want %s", f.cityEngine(), rebuiltEngine.srv.URL)
+	}
+	if f.releaseStatus(first.ID) != StatusSuperseded {
+		t.Fatalf("old status %s, want superseded", f.releaseStatus(first.ID))
+	}
 }

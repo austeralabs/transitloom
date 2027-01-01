@@ -24,6 +24,7 @@ type fakeEditing struct {
 	unpublished []*feeds.Feed
 	mapPath     string
 	published   int
+	keepDraft   bool
 }
 
 func (f *fakeEditing) Unpublished(context.Context, string) ([]*feeds.Feed, error) {
@@ -41,7 +42,9 @@ func (f *fakeEditing) PublishForUser(ctx context.Context, _ *auth.User, onActive
 		release.Feeds = append(release.Feeds, publishing.ReleaseFeed{Name: x.Name})
 		names = append(names, x.Name)
 	}
-	f.unpublished = nil
+	if !f.keepDraft {
+		f.unpublished = nil
+	}
 	if err := onActive(ctx, release); err != nil {
 		return nil, err
 	}
@@ -216,5 +219,28 @@ func TestApproveWithoutMapFileConflicts(t *testing.T) {
 	e.editing.mapPath = ""
 	if w := e.serve(e.admin, "POST", "/admin/v1/publish-requests/"+id+"/approve", ""); w.Code != http.StatusConflict {
 		t.Fatalf("no map: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestFallbackFileDoesNotApprovePendingChanges(t *testing.T) {
+	e := setup(t)
+	id := requestID(t, e.serve(e.busEd, "POST", "/admin/v1/publish-requests", `{}`))
+	e.editing.keepDraft = true
+	w := e.serve(e.admin, "POST", "/admin/v1/publish-requests/"+id+"/approve", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", w.Code, w.Body)
+	}
+	row, err := e.mod.get(t.Context(), e.city, id)
+	if err != nil || row.Status != pending {
+		t.Fatalf("request %+v, %v", row, err)
+	}
+	history, err := e.acc.AccountHistory(t.Context(), e.city, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range history {
+		if entry.Action == "publish_approved" {
+			t.Fatal("logged approval for an unpublished draft")
+		}
 	}
 }
