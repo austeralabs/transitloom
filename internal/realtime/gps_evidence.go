@@ -34,6 +34,24 @@ func (s *batchMatcher) departureConfirmed(c tripCandidate, r GPSContext) bool {
 			return false
 		}
 	}
+	if r.StartTime != "" && r.StartDate != "" {
+		return true
+	}
+	// A run of the adjacent service day can be on the road at the same moment,
+	// such as Friday's 24:00 and Saturday's 00:03 departures.
+	date := civil(c.day)
+	for _, offset := range [...]int{-1, 1} {
+		clock := c.clock - offset*secondsPerDay
+		adjacent := s.servicesOn(dayKey(date.AddDate(0, 0, offset)))
+		for _, other := range s.byRoute[t.routeID] {
+			if !adjacent[other.serviceID] || len(other.stops) == 0 {
+				continue
+			}
+			if clock >= other.first-earlyWindow && clock <= other.last+lateWindow {
+				return false
+			}
+		}
+	}
 	return true
 }
 

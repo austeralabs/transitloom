@@ -77,3 +77,66 @@ delays, missing IDs and incorrect IDs.
 ```sh
 go test -count=1 -tags pilot ./internal/vehiclepull -run '^TestPilotGPSBridge$' -v
 ```
+
+## Compare against independent dispatch records
+
+The MBTA replay above checks consistency within one operator's feeds. The
+separate dispatch replay scores published assignments against effective
+vehicle assignments exported by dispatch. A second copy of the GPS feed,
+a timetable lookup using the claimed trip ID, or a TripUpdates export cannot
+establish which vehicle actually ran the trip.
+
+Use one private directory per agency and timetable version. Use the same
+pseudonym for a vehicle in both exports. Omit driver names, keys and
+unrelated data. Preserve the original device observations, arrival order
+and batch boundaries, including missing fields and conflicting observations.
+Use the actual assignment intervals after substitutions and cancellations.
+
+- `schedule.zip` contains the published GTFS in force during the capture.
+- `pushes.jsonl` contains one object per request, with RFC 3339 `receivedAt`
+  and the original `vehicles` array. Include `recordedAt` on every observation.
+- `assignments.jsonl` contains one object per dispatch interval. Use
+  `vehicleId`, RFC 3339 `from` (inclusive) and `until` (exclusive), `tripId`,
+  `routeId`, GTFS `startDate` and scheduled `startTime`. Include the operator's
+  measured `delaySeconds` when available. For a confirmed off-duty interval,
+  supply the vehicle, interval and `"offDuty":true` only.
+
+For example, these two **synthetic** rows illustrate the two formats.
+The scheduled departure at midnight belongs to the preceding service day.
+
+`pushes.jsonl`
+
+```json
+{"receivedAt":"2026-06-16T00:02:03Z","vehicles":[{"id":"v","latitude":10,"longitude":20,"tripId":"FIRST","recordedAt":"2026-06-16T00:02:00Z","startDate":"20260615","startTime":"24:00:00"}]}
+```
+
+`assignments.jsonl`
+
+```json
+{"vehicleId":"v","from":"2026-06-15T23:55:00Z","until":"2026-06-16T00:03:00Z","tripId":"FIRST","routeId":"L1","startDate":"20260615","startTime":"24:00:00","delaySeconds":80}
+```
+
+Run the scorer regression cases without any private data, then run the
+comparison with the real directory.
+
+```sh
+go test -count=1 -tags field ./internal/realtime -run '^TestDispatchScoring$' -v
+TRANSITLOOM_GPS_DISPATCH="$PWD/.data/gps-dispatch" \
+  go test -count=1 -tags field ./internal/realtime -run '^TestGPSDispatchReplay$' -v
+```
+
+The replay passes only the device reports to the bridge and checks the
+serialized passenger feed. It scores one resulting observation per vehicle
+per push, including retries. It joins by vehicle and measurement time only.
+Reports that were rejected or superseded within a batch count as ignored.
+The other counts are position only, correct, wrong and unverified. Zero or
+multiple applicable intervals leave a published assignment unverified.
+Publishing a trip during an explicit off-duty interval is wrong.
+
+The check fails on any wrong or unverified assignment. It also requires
+observations with matching device and dispatch start fields covering trip
+changes, service-day changes on the same vehicle and a recorded delay.
+It cannot verify the origin of files or fields. Before closing #29, document
+how devices obtained both fields independently of the reported trip ID,
+capture a longer interval than the earlier replay, inspect gaps and
+position-only coverage, and report aggregate results without raw traces.
