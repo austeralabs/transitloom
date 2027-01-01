@@ -386,6 +386,16 @@ This rebuilds the exact earlier data with the same checks as any publish. Schedu
 
 In **Live data**, choose **Show fleet** to see positions from the last five minutes. The fleet summary, list and map use the agency vehicle API when enabled and the GPS bridge otherwise. The list and map refresh every 15 seconds while visible. They exclude vehicles from external GTFS-RT sources. **Position time** is the report timestamp, while **Panel refreshed at** shows when the panel last received data from the server.
 
+A vehicle on the panel's map is not always visible to riders. It depends on the source:
+
+| Vehicle source | Panel (**Show fleet**) | Public GTFS-RT of a published feed |
+|---|---|---|
+| Agency vehicle API | Shown when enabled, also during an outage: the panel does not switch to GPS. | Never included. |
+| GPS bridge | Shown when the agency vehicle API is disabled or not set up. | Every current position is included, even while the panel shows the agency vehicle API. |
+| External GTFS-RT address | Not shown. | Passed through, with active panel alerts and GPS positions added. |
+
+To check what riders can see, open `/feeds/<feed id>/gtfs-rt/vehicle-positions`. A 502 answer means the external source is unavailable, not that there are no vehicles.
+
 Search by vehicle ID or filter by line and trip match. Select a vehicle in either view to see its nearby stop and estimated deviation from the timetable. For agency API vehicles, the details also explain the [trip decision](#trip-decisions). The map covers every page of results. Select a numbered cluster to zoom in or **Show all** to reset the view. On smaller screens, switch between **List** and **Map**. If the map cannot load, the list remains available.
 
 The **Live data** tab also manages three sources for passengers. These work independently of the panel's fleet selection.
@@ -513,7 +523,7 @@ For planned rotation, disable authenticated sources, back up the database and re
 Each agency in the running release is served on the city's registered host, with no key:
 
 - `GET /feeds/<feed id>/gtfs.zip`: the GTFS file the running engine was built from, with the panel's corrections. It has an `ETag` and answers range requests.
-- `GET /feeds/<feed id>/gtfs-rt`: the agency's GTFS-RT v2.0 feed. When an external GTFS-RT URL is set, Transitloom caches upstream responses for 15 seconds (re-checking that the host resolves to a public address) and appends any active panel alerts and GPS-matched vehicles; when no external URL is set, Transitloom synthesizes the GTFS-RT feed directly from active panel alerts and live vehicles; while neither is active the feed is valid and empty.
+- `GET /feeds/<feed id>/gtfs-rt`: the agency's GTFS-RT v2.0 feed. When an external GTFS-RT URL is set, Transitloom caches upstream responses for 15 seconds (re-checking that the host resolves to a public address) and appends any active panel alerts and GPS positions; when no external URL is set, Transitloom synthesizes the GTFS-RT feed directly from active panel alerts and live vehicles; while neither is active the feed is valid and empty.
 - `GET /feeds/<feed id>/gtfs-rt/alerts`, `/vehicle-positions` and `/trip-updates`: the same feed with only that kind of live data, for apps that read each kind from its own address.
 
 On another host, for a feed that is not published, or for an unknown id, all of them answer 404. The panel lists these addresses under **Publications**. Give them to Google Maps, Moovit and other apps. `/feeds/*` is served by the server itself.
