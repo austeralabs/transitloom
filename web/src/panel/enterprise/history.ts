@@ -12,6 +12,7 @@ const ACTIONS: Record<string, string> = {
   edit_routes: msg('Line corrected'),
   edit_calendar_dates: msg('Calendar exception saved'),
   remove_calendar_date: msg('Calendar exception removed'),
+  recover_calendar: msg('Calendar restored from timetable'),
   edit_calendar: msg('Calendar corrected'),
   edit_stop_times: msg('Trip times corrected'),
   trip_removed: msg('Trip removed from publishing'),

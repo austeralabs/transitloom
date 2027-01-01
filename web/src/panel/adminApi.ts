@@ -40,6 +40,14 @@ export type AdminStop = { id: string; name: string; code: string | null; latitud
 export type AdminRoute = { id: string; shortName: string | null; longName: string | null; type: string; edited: boolean }
 export type AdminService = { id: string; days: boolean[]; startDate: string; endDate: string; edited: boolean; lines: string[] }
 /** serviceIds also names the calendars that only have dates, which the weekly periods leave out. */
+export type CalendarIssue = {
+  serviceId: string; reason: 'missing' | 'expired' | 'expiring'; tripCount: number; lines: string[]; endDate: string
+}
+export type CalendarReview = { revision: string; issues: CalendarIssue[] }
+export type CalendarChange = {
+  confirmed: boolean; reference: string
+  periods: { serviceId: string; days: boolean[]; startDate: string; endDate: string }[]
+}
 export type AdminCalendarDates = { serviceIds: string[]; dates: AdminCalendarDate[] }
 export type AdminCalendarDate = { serviceId: string; date: string; exceptionType: string; edited: boolean }
 export type AdminTrip = {
@@ -267,6 +275,9 @@ export class AdminApi {
   services = (id: string) => this.request<AdminService[]>('GET', `/feeds/${id}/services`)
   saveService = (id: string, serviceId: string, change: { days: boolean[]; startDate: string; endDate: string }) =>
     this.request<void>('PUT', `/feeds/${id}/services/${encodeURIComponent(serviceId)}`, change)
+  calendarReview = (id: string) => this.request<CalendarReview>('GET', `/feeds/${id}/calendar-recovery`)
+  recoverCalendar = (id: string, revision: string, change: CalendarChange) =>
+    this.request<void>('PUT', `/feeds/${id}/calendar-recovery`, { revision, ...change })
   calendarDates = (id: string) => this.request<AdminCalendarDates>('GET', `/feeds/${id}/calendar-dates`)
   saveCalendarDate = (id: string, change: { serviceId: string; date: string; exceptionType: '1' | '2' }) =>
     this.request<void>('POST', `/feeds/${id}/calendar-dates`, change)

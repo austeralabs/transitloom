@@ -13,6 +13,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -81,6 +82,7 @@ type Module struct {
 	pool    *pgxpool.Pool
 	catalog Feeds
 	dir     string
+	now     func() time.Time
 
 	mu    sync.Mutex
 	trips map[string]cachedTrips
@@ -139,14 +141,22 @@ type storedEdit struct {
 	Values string
 }
 
-// storedEdits returns a feed's edits of one file, or of every file when file is "".
-func (m *Module) storedEdits(ctx context.Context, feedID, file string) ([]storedEdit, error) {
-	rows, err := m.pool.Query(ctx, `SELECT file, row_id, values::text FROM editing.edits
+type rowQueryer interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func queryStoredEdits(ctx context.Context, q rowQueryer, feedID, file string) ([]storedEdit, error) {
+	rows, err := q.Query(ctx, `SELECT file, row_id, values::text FROM editing.edits
 		WHERE feed_id = $1 AND ($2 = '' OR file = $2) ORDER BY file, row_id`, feedID, file)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[storedEdit])
+}
+
+// storedEdits returns a feed's edits of one file, or of every file when file is "".
+func (m *Module) storedEdits(ctx context.Context, feedID, file string) ([]storedEdit, error) {
+	return queryStoredEdits(ctx, m.pool, feedID, file)
 }
 
 func decodeValues(raw string) (map[string]string, error) {
@@ -246,7 +256,14 @@ func validIDs(feedIDs []string) []string {
 // change runs fn in one transaction and drops the feed's cached trips. fn marks the feed unpublished itself.
 func (m *Module) change(ctx context.Context, feedID string, fn func(pgx.Tx) error) error {
 	defer m.forget(feedID)
-	return pgx.BeginFunc(ctx, m.pool, fn)
+	return pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
+		// Serialize edits per feed, including inserts where there is no calendar
+		// row to lock yet. A recovery can then compare the draft before writing.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(lower($1), 0))`, feedID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 func markUnpublished(ctx context.Context, tx pgx.Tx, feedID string) error {

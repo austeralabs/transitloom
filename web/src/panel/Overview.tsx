@@ -60,7 +60,7 @@ function AgencyRow({ feed, health }: { feed: AdminFeed; health: FeedHealth }) {
   const expired = feed.serviceEnd && daysUntil(feed.serviceEnd) < 0
   const result = feed.errors > 0
     ? t('{count} error|{count} errors', { count: feed.errors.toLocaleString(locale()) })
-    : feed.status === 'accepted' ? t('Passed') : health.label
+    : feed.status === 'accepted' && tone !== 'bad' ? t('Passed') : health.label
 
   return (
     <li>
@@ -78,7 +78,7 @@ function AgencyRow({ feed, health }: { feed: AdminFeed; health: FeedHealth }) {
           {feed.serviceEnd ? <time dateTime={feed.serviceEnd}>{dateText(feed.serviceEnd)}</time> : '—'}
           {(expired || tone === 'warning') && <span className={`check-${tone}`}> · {health.label}</span>}
         </span>
-        <span className={`agency-check check-${feed.errors || feed.status === 'rejected' ? 'bad' : feed.status === 'accepted' ? 'ok' : 'idle'}`}>
+        <span className={`agency-check check-${feed.errors || tone === 'bad' ? 'bad' : feed.status === 'accepted' ? 'ok' : 'idle'}`}>
           {result}
         </span>
         <span className="agency-action">{t('Review')}<ChevronRight size={16} aria-hidden="true" /></span>

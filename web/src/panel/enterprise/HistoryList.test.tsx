@@ -41,3 +41,10 @@ it('makes saved stop names searchable and keeps the ID when old details cannot b
   expect(saved.label).toBe('Gar · M1')
   expect(old.label).toBe('M1')
 })
+
+it('identifies timetable recovery as a draft with a named editor and source', () => {
+  const [entry] = events('recover_calendar')
+  const rows = historyRows([{ ...entry, details: '{"reference":"Schedule 22"}' }], true)
+  const html = renderToStaticMarkup(<HistoryTimeline rows={rows} />)
+  for (const part of ['Schedule 22', entry.user, 'Calendar restored from timetable', 'In draft']) expect(html).toContain(part)
+})

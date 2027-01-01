@@ -88,3 +88,8 @@
   .exceptions .live-alert-body { flex-basis: 130px; }
   .extend-actions > span { flex-basis: 100%; }
 }
+
+.calendar-issues { display: grid; gap: var(--space-2); max-height: 30vh; overflow: auto; }
+.calendar-issues label { display: flex; gap: var(--space-2); align-items: baseline; overflow-wrap: anywhere; }
+.calendar-attention:has(button) { flex-wrap: wrap; justify-content: space-between; }
+.calendar-attention:has(button) > div { flex: 1 1 18rem; }

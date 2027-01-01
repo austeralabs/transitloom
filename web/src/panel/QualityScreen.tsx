@@ -145,6 +145,7 @@ export function QualityScreen(props: Props) {
   const remaining = feed.serviceEnd ? daysUntil(feed.serviceEnd) : null
   const expired = remaining !== null && remaining < 0
   const checked = feed.status !== null
+  const calendarBlocked = serviceGap || expired || (checked && remaining === null)
   const warningCount = t('{count} warning|{count} warnings', { count: feed.warnings.toLocaleString(locale()) })
   const finding = (item: AdminFinding) => (
     <Finding key={item.code} finding={item} onTrips={hasFile ? () => onOpen('trips') : undefined} />
@@ -188,11 +189,11 @@ export function QualityScreen(props: Props) {
               <p>{feed.rejectionText ? serverText(feed.rejectionText) : t('The source link has not yet given a readable file. You can start the data from scratch in the Lines tab.')}</p>
               <button type="button" className="secondary" onClick={() => onOpen('lines')}>{t('Open lines')}</button>
             </div>
-          ) : (serviceGap || (remaining !== null && remaining <= 14)) && (
+          ) : (serviceGap || (remaining === null ? checked : remaining <= 14)) && (
             <div className="quality-alert">
               <Clock3 size={18} aria-hidden="true" />
               <div>
-                <h3>{serviceGap ? t('Calendar blocks publishing') : expired ? t('Calendar expired') : t('Calendar ends soon')}</h3>
+                <h3>{serviceGap ? t('Calendar blocks publishing') : expired ? t('Calendar expired') : remaining === null ? t('Check calendar coverage') : t('Calendar ends soon')}</h3>
                 <p>{expired && serviceGap && <>{t('Calendar expired')}. </>}{serviceGap ? serverText(serviceGap.explanation) : t('Confirm the timetable with the agency before extending the dates.')}</p>
               </div>
               <button type="button" className="secondary" onClick={() => onOpen('dates')}>{t('Open calendar')}</button>
@@ -214,7 +215,7 @@ export function QualityScreen(props: Props) {
               <h3>{t('To be fixed')}<span>{t('{count} error type|{count} error types', { count: errors.length })}</span></h3>
               <ul>{errors.map(finding)}</ul>
             </section>
-          ) : hasFile && !serviceGap && (
+          ) : hasFile && !calendarBlocked && (
             <div className={`quality-alert ${feed.status === 'accepted' ? 'passed' : 'unchecked'}`}>
               {feed.status === 'accepted' ? <CircleCheck size={19} aria-hidden="true" /> : <FileWarning size={19} aria-hidden="true" />}
               <p>{feed.status === 'accepted' ? t('No blocking errors') : feed.rejectionText ? serverText(feed.rejectionText) : t('Check the draft to see the results here.')}</p>
@@ -222,7 +223,7 @@ export function QualityScreen(props: Props) {
           )}
           {warnings.length > 0 && (
             <details className="quality-card quality-warnings">
-              <summary><TriangleAlert size={17} aria-hidden="true" />{warningCount}{!serviceGap && <span>{t('Does not block publishing')}</span>}<ChevronDown size={16} aria-hidden="true" /></summary>
+              <summary><TriangleAlert size={17} aria-hidden="true" />{warningCount}{!calendarBlocked && <span>{t('Does not block publishing')}</span>}<ChevronDown size={16} aria-hidden="true" /></summary>
               <ul>{warnings.map(finding)}</ul>
             </details>
           )}

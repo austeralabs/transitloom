@@ -93,6 +93,7 @@ export const docs: Record<Lang, DocSection[]> = {
         <>
           <p>Hat, sefer, durak ve takvim değişiklikleri önce taslağa kaydedilir. Yolcular bunları yayınlandıktan sonra görür. Yolcu duyuruları ise anında geçerli olur.</p>
           <ul>
+            <li>Eksik veya süresi dolan takvimlerde <strong>Takvim kapsamını kontrol et</strong> seçeneğini açın. Kurumun güncel tarifesini alın. Aynı gün ve tarihlerde çalışan takvim kodlarını seçin, günleri, tarihleri ve tarife belgesini girin. Sefer saatleri değiştiyse hatları da güncelleyin. Özel günler korunur. Taslağı kontrol edip yayın için yöneticiye iletin.</li>
             <li><strong>Takvim</strong> ekranında dönemi açıp etkilenen hatları inceleyin. Saatlerin geçerliliğini kurumla doğruladıktan sonra yeni bitiş tarihini girin veya 3, 6 ya da 12 ay ekleyin. Kısayollar, süresi dolmuş dönemlerde bugünü, diğerlerinde mevcut bitiş tarihini esas alır. <strong>Taslağa kaydet</strong> ile onaylayın.</li>
             <li><strong>Özel günler ve tatiller</strong> bölümünde takvim kodunu ve tarihi seçerek o güne sefer ekleyebilir veya o günün seferlerini iptal edebilirsiniz.</li>
             <li><strong>Saatleri değiştirmek:</strong> <strong>Hatlar</strong> sekmesinde hattı seçin, günlerin yanındaki <strong>Değiştir</strong> ile ilk ve son seferi ve sıklığı yazın.</li>
@@ -353,6 +354,7 @@ chmod 700 backup.sh restore.sh
         <>
           <p>Line, trip, stop and calendar changes are saved to the draft. Riders see those changes after publication. Passenger alerts take effect immediately.</p>
           <ul>
+            <li>For missing or expiring calendars, open <strong>Check calendar coverage</strong>. Get the current timetable from the agency. Select calendar IDs that share days and dates, enter the period and identify the source document. Update lines if trip times changed. Special dates are preserved. Check the draft and have an administrator publish it.</li>
             <li>Open a period in <strong>Calendar</strong> and check the affected lines. Once the agency confirms the timetable is still valid, enter an end date or add 3, 6 or 12 months. The shortcuts count from today for expired periods and from the current end date for other periods. Select <strong>Save to draft</strong>.</li>
             <li>In <strong>Special days and holidays</strong>, choose a calendar ID and date to add or cancel service for that day.</li>
             <li><strong>Changing times:</strong> choose the line on the <strong>Lines</strong> tab, then use <strong>Change</strong> next to its days to enter the first and last trip and the frequency.</li>

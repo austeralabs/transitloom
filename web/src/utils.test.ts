@@ -165,9 +165,9 @@ describe('feedHealth', () => {
 
 describe('countFarFrom', () => {
   it('counts only points beyond the distance', () => {
-    const izmir: [number, number] = [27.14, 38.42]
+    const center: [number, number] = [12.34, 45.67]
     // The second has its latitude and longitude swapped.
-    expect(countFarFrom(izmir, [{ latitude: 38.46, longitude: 27.2 }, { latitude: 27.14, longitude: 38.42 }])).toBe(1)
+    expect(countFarFrom(center, [{ latitude: 45.68, longitude: 12.36 }, { latitude: 12.34, longitude: 45.67 }])).toBe(1)
   })
 })
 

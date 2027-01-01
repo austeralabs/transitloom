@@ -10,7 +10,7 @@ vi.mock('./LinesEditor', () => ({}))
 
 it('keeps the account menu and publications available to editors without admin settings', () => {
   const nav = (role: 'editor' | 'admin') => renderToStaticMarkup(<PanelNavigation
-    user={{ role, email: 'user@example.test', cityName: 'İzmir', feedNames: [] }}
+    user={{ role, email: 'user@example.test', cityName: 'Örnekşehir', feedNames: [] }}
     active="settings" feeds={[]} onAdd={() => {}} onPassword={() => {}} onLogout={() => {}} />)
   const editor = nav('editor')
   expect(editor).toContain('href="#publishing"')

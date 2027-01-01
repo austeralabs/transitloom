@@ -5,7 +5,7 @@ import { QualityScreen, RepairSummary } from './QualityScreen'
 
 const sample: AdminFeedDetail = {
   feed: {
-    id: 'rail', name: 'İZBAN', status: 'rejected', rejectionCode: 'validation_failed', rejectionText: 'Invalid data',
+    id: 'rail', name: 'Regional Rail', status: 'rejected', rejectionCode: 'validation_failed', rejectionText: 'Invalid data',
     serviceStart: '2022-01-01', serviceEnd: '2025-01-01', checkedFor: '2026-12-16', errors: 60, warnings: 12,
     published: false, unpublished: false, corrected: false, realtime: false,
   },
@@ -34,7 +34,7 @@ it('separates record counts from error types and puts actions before agency deta
 })
 
 it('keeps an active repair accessible after the last error disappears', () => {
-  const html = render({ ...sample, feed: { ...sample.feed, status: 'accepted', serviceEnd: null, errors: 0, warnings: 0, rejectionText: null }, findings: [], fixesStopTimes: true })
+  const html = render({ ...sample, feed: { ...sample.feed, status: 'accepted', serviceEnd: '2999-01-01', errors: 0, warnings: 0, rejectionText: null }, findings: [], fixesStopTimes: true })
   expect(html).toContain('No blocking errors')
   expect(html).toContain('Turn off')
   expect(html).not.toContain('Show trips with problems')
@@ -75,4 +75,17 @@ it('names the lines a repair would leave without trips', () => {
 it('says which tables could not be read and that the other counts are incomplete', () => {
   expect(render({ ...sample, unreadFiles: ['trips.txt'] })).toContain('could not read trips.txt')
   expect(render(sample)).not.toContain('The check is incomplete')
+})
+
+it('links to calendar recovery when a rejected file has no end date and only structural errors', () => {
+  const html = render({ ...sample, feed: { ...sample.feed, serviceEnd: null } })
+  expect(html).toContain('Check calendar coverage')
+  expect(html).toContain('Open calendar')
+  expect(html).not.toContain('Calendar ends soon')
+})
+
+it('does not give a green light when a validated file has no usable end date', () => {
+  const html = render({ ...sample, feed: { ...sample.feed, status: 'accepted', serviceEnd: null, errors: 0 }, findings: [] })
+  expect(html).toContain('Open calendar')
+  expect(html).not.toContain('No blocking errors')
 })

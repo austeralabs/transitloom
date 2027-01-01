@@ -15,18 +15,18 @@ func TestStoreAndKeys(t *testing.T) {
 	licensed := false
 	s := NewStore(dbtest.New(t, Migrations()), func(context.Context) bool { return licensed })
 
-	c, key, err := s.Create(ctx, " İzmir ", "http://engine:8080/", []Mode{Bus, Subway})
+	c, key, err := s.Create(ctx, " Örnekşehir ", "http://engine:8080/", []Mode{Bus, Subway})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Name != "İzmir" || c.EngineURL != "http://engine:8080" || len(c.AllowedModes) != 2 || c.PublishedModes != nil || c.RequestsPerMinute != DefaultRequestsPerMinute {
+	if c.Name != "Örnekşehir" || c.EngineURL != "http://engine:8080" || len(c.AllowedModes) != 2 || c.PublishedModes != nil || c.RequestsPerMinute != DefaultRequestsPerMinute {
 		t.Fatalf("created %+v", c)
 	}
 	if _, _, err := s.Create(ctx, "Ankara", "http://e", []Mode{Bus}); !errors.Is(err, ErrLicense) {
 		t.Fatalf("second city without license: %v", err)
 	}
 	licensed = true
-	if _, _, err := s.Create(ctx, "İzmir", "http://e", []Mode{Bus}); !errors.Is(err, ErrNameTaken) {
+	if _, _, err := s.Create(ctx, "Örnekşehir", "http://e", []Mode{Bus}); !errors.Is(err, ErrNameTaken) {
 		t.Fatalf("same name: %v", err)
 	}
 	other, _, err := s.Create(ctx, "Ankara", "http://e", []Mode{Bus})
@@ -60,7 +60,7 @@ func TestStoreAndKeys(t *testing.T) {
 		g.RequireKey(ok).ServeHTTP(w, r)
 		return w
 	}
-	if w := call(key); w.Code != 200 || w.Body.String() != "İzmir" {
+	if w := call(key); w.Code != 200 || w.Body.String() != "Örnekşehir" {
 		t.Fatalf("valid key: %d %s", w.Code, w.Body)
 	}
 	if w := call(""); w.Code != 401 {
@@ -69,7 +69,7 @@ func TestStoreAndKeys(t *testing.T) {
 	if w := call(GenerateKey()); w.Code != 401 {
 		t.Fatalf("unknown key: %d", w.Code)
 	}
-	newKey, err := s.RotateKey(ctx, "İzmir")
+	newKey, err := s.RotateKey(ctx, "Örnekşehir")
 	if err != nil {
 		t.Fatal(err)
 	}

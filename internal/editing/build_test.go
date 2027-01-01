@@ -216,3 +216,16 @@ func TestRemoveBrokenTripsKeepsFlexTrips(t *testing.T) {
 		t.Fatalf("stop times = %v, want both of FLEX", got)
 	}
 }
+
+func TestBuildRestoresAnEmptyCalendarFile(t *testing.T) {
+	plan := buildPlan{byFile: map[string]map[string]map[string]string{
+		FileCalendar: {"W": {"service_id": "W", "monday": "1", "tuesday": "0", "wednesday": "0",
+			"thursday": "0", "friday": "0", "saturday": "0", "sunday": "0", "start_date": "20300101", "end_date": "20301231"}},
+	}}
+	for _, content := range []string{"", "\r\n", "service_id,monday\n"} {
+		in := writeTestZip(t, map[string]string{FileCalendar: content})
+		if got := builtRows(t, in, plan, FileCalendar, "service_id"); len(got) != 1 || got[0] != "W" {
+			t.Errorf("calendar %q lost restored service: %v", content, got)
+		}
+	}
+}
