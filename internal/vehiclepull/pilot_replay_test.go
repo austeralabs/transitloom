@@ -432,3 +432,72 @@ func addTrajectory(snapshots map[time.Time][]realtime.VehicleReport, name, id st
 		}
 	}
 }
+
+// Push each report through the public GPS store. PrepareSnapshot is the legacy
+// comparison baseline and does not exercise the publication policy.
+func TestPilotGPSBridge(t *testing.T) {
+	anchor := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	path := string(timetable(t, anchor))
+	for _, c := range replayCases(anchor) {
+		t.Run(c.name, func(t *testing.T) {
+			var now time.Time
+			store := realtime.NewStore(func() time.Time { return now })
+			var result tally
+			for _, frame := range c.frames {
+				now = frame.at.Add(5 * time.Second)
+				// The dispatch time is independent of the deliberately corrupted ID.
+				for i := range frame.reports {
+					r := &frame.reports[i]
+					if r.TripID == "" {
+						continue
+					}
+					dispatch := c.assignments[r.ID].checkpoints[0].Add(-3 * time.Minute)
+					if c.name == "initialCode" {
+						dispatch = dispatch.Add(-2 * time.Minute)
+					}
+					r.StartDate, r.StartTime = dispatch.Format("20060102"), dispatch.Format("15:04:05")
+				}
+				accepted, matched := store.Upsert("bus", path, frame.reports)
+				if accepted != len(frame.reports) {
+					t.Fatalf("accepted %d/%d", accepted, len(frame.reports))
+				}
+				before := result.right + result.wrong
+				for _, v := range store.ForSchedule("bus", path) {
+					if !v.Timestamp.Equal(frame.at) {
+						continue
+					}
+					want := c.assignments[v.ID]
+					switch {
+					case v.TripID == "":
+						result.unassigned++
+						if v.DelaySeconds != nil || len(v.StopUpdates) != 0 || v.CurrentStopID != "" || v.CurrentStopSequence != 0 {
+							t.Fatalf("orphaned trip data: %+v", v)
+						}
+					case v.TripID == want.trip && v.RouteID == want.route:
+						result.right++
+					default:
+						result.wrong++
+					}
+				}
+				if matched != result.right+result.wrong-before {
+					t.Fatalf("matchedTrips=%d disagrees with published positions", matched)
+				}
+			}
+			t.Logf("positions=%d correct=%d wrong=%d position-only=%d", result.total(), result.right, result.wrong, result.unassigned)
+			wantMatched := 0
+			switch c.name {
+			case "initialCode":
+				wantMatched = 30
+			case "wrongCode":
+				wantMatched = 6507
+			}
+			wantPositions := 6510
+			if c.name == "growingDelay" {
+				wantPositions = 6750
+			}
+			if result.total() != wantPositions || result.wrong != 0 || result.right != wantMatched {
+				t.Errorf("want %d positions with %d correct assignments and zero wrong", wantPositions, wantMatched)
+			}
+		})
+	}
+}

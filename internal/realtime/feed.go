@@ -3,6 +3,7 @@ package realtime
 import (
 	"encoding/binary"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -192,7 +193,7 @@ func translated(text string) []byte {
 func encodeVehiclePosition(v Vehicle) []byte {
 	var w pbuf
 	if v.TripID != "" || v.RouteID != "" {
-		w.bytes(1, tripDescriptor(v.TripID, v.RouteID))
+		w.bytes(1, tripDescriptor(v))
 	}
 
 	var pos pbuf
@@ -206,8 +207,18 @@ func encodeVehiclePosition(v Vehicle) []byte {
 	}
 	w.bytes(2, pos.b)
 
-	if v.CurrentStopSequence > 0 {
+	// A scheduled first stop can have sequence zero. Position-only
+	// reports have neither a trip nor a stop and must omit the field.
+	if v.CurrentStopSequence > 0 || (v.CurrentStopSequence == 0 && v.TripID != "" && v.CurrentStopID != "") {
 		w.varint(3, uint64(v.CurrentStopSequence))
+	}
+	switch v.CurrentStatus {
+	case "INCOMING_AT":
+		w.varint(4, 0)
+	case "STOPPED_AT":
+		w.varint(4, 1)
+	case "IN_TRANSIT_TO":
+		w.varint(4, 2)
 	}
 	w.varint(5, unixSeconds(v.Timestamp))
 	if v.CurrentStopID != "" {
@@ -219,7 +230,7 @@ func encodeVehiclePosition(v Vehicle) []byte {
 
 func encodeTripUpdate(v Vehicle) []byte {
 	var w pbuf
-	w.bytes(1, tripDescriptor(v.TripID, v.RouteID))
+	w.bytes(1, tripDescriptor(v))
 
 	for _, s := range v.StopUpdates {
 		var event pbuf
@@ -241,13 +252,16 @@ func encodeTripUpdate(v Vehicle) []byte {
 	return w.b
 }
 
-func tripDescriptor(tripID, routeID string) []byte {
+func tripDescriptor(v Vehicle) []byte {
 	var w pbuf
-	if tripID != "" {
-		w.str(1, tripID)
+	if v.TripID != "" {
+		w.str(1, v.TripID)
+		if v.ServiceDay != 0 {
+			w.str(3, strconv.Itoa(v.ServiceDay)) // start_date, including overnight trips
+		}
 	}
-	if routeID != "" {
-		w.str(5, routeID)
+	if v.RouteID != "" {
+		w.str(5, v.RouteID)
 	}
 	return w.b
 }

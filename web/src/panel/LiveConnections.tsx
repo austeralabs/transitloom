@@ -39,7 +39,10 @@ function VehicleConnection({ api, feedId, onUnauthorized, hasKey, onChanged }: E
   const { confirm, dialog } = useConfirm()
   const { message, busy, run } = useRunner(onUnauthorized)
   const pushUrl = `${window.location.origin}/v1/realtime/${feedId}/vehicles`
-  const sampleJson = `{\n  "vehicles": [\n    { "id": "35-104", "latitude": 38.4189, "longitude": 27.1287, "line": "M1" }\n  ]\n}`
+  const sampleJson = JSON.stringify({ vehicles: [{
+    id: 'bus-1', latitude: 10.001, longitude: 20.002, line: 'M1', tripId: 'T1',
+    startDate: '20270115', startTime: '09:10:00', directionId: 0,
+  }] }, null, 2)
 
   async function createVehicleKey() {
     if (hasKey && !await confirm({
@@ -66,7 +69,7 @@ function VehicleConnection({ api, feedId, onUnauthorized, hasKey, onChanged }: E
   return (
     <div className="connection-body">
       {dialog}
-      <p>{t('Send coordinates from vehicle devices to match them to scheduled trips and estimate delays.')}</p>
+      <p>{t('Send tripId with every position. For lines with multiple trips on the service day, also send startDate (YYYYMMDD) and the scheduled startTime (HH:MM:SS) from dispatch. Without a verified trip, only the position is shared.')}</p>
       <label className="field">
         <span>{t('Vehicle push address')}</span>
         <input className="mono-input" value={`POST ${pushUrl}`} readOnly onFocus={(event) => event.target.select()} />

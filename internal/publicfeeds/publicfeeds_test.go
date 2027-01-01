@@ -385,7 +385,7 @@ func TestVehiclePushIsAuthenticatedMatchedAndServedInGtfsRt(t *testing.T) {
 	f := newFixture(t)
 	f.feeds.keys[f.bus.ID] = "bus-key"
 	f.feeds.keys[f.ferry.ID] = "ferry-key"
-	body := `{"vehicles":[{"id":"35-104","latitude":38.4189,"longitude":27.1287,"line":"M1","speedKmh":36}]}`
+	body := `{"vehicles":[{"id":"35-104","latitude":38.4189,"longitude":27.1287,"line":"M1","tripId":"T1","speedKmh":36}]}`
 	path := "/v1/realtime/" + f.bus.ID + "/vehicles"
 
 	for name, header := range map[string]map[string]string{
@@ -608,7 +608,7 @@ func TestSplitRealtimeEndpointsAndCORS(t *testing.T) {
 	f.feeds.keys[f.bus.ID] = "bus-key"
 	f.feeds.alerts[f.bus.ID] = []feeds.Alert{{ID: ids.New(), Title: "Detour", Effect: "detour", RouteID: "R1", CreatedAt: now}}
 	push := f.do(http.MethodPost, "/v1/realtime/"+f.bus.ID+"/vehicles", "", map[string]string{VehicleKeyHeader: "bus-key"},
-		`{"vehicles":[{"id":"35-104","latitude":38.4189,"longitude":27.1287,"line":"M1"}]}`)
+		`{"vehicles":[{"id":"35-104","latitude":38.4189,"longitude":27.1287,"line":"M1","tripId":"T1"}]}`)
 	if push.Code != http.StatusOK {
 		t.Fatalf("push status %d", push.Code)
 	}
@@ -659,6 +659,100 @@ func TestVehicleBatchAndCoordinatesAreChecked(t *testing.T) {
 	}
 	if rec := f.do(http.MethodPost, path, "", header, `not json`); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad JSON: status %d", rec.Code)
+	}
+}
+
+func TestVehiclePushWithoutValidTripIdPublishesPositionOnly(t *testing.T) {
+	f := newFixture(t)
+	files := maps.Clone(sampleGTFS)
+	files["routes.txt"] += "R2,M2,Other,3\n"
+	files["trips.txt"] += "R1,W,T2\n"
+	files["stop_times.txt"] += "T2,09:13:00,09:13:00,S1,1\nT2,09:23:00,09:23:00,S2,2\n"
+	writeZip(t, f.busZip, files)
+	f.feeds.keys[f.bus.ID] = "bus-key"
+	pushPath := "/v1/realtime/" + f.bus.ID + "/vehicles"
+	header := map[string]string{VehicleKeyHeader: "bus-key"}
+
+	// Without tripId or with invalid/conflicting tripId, positions stay published with no trip, stop or TripUpdate.
+	push := f.do(http.MethodPost, pushPath, "", header, `{"vehicles":[
+		{"id":"no-trip","latitude":38.4189,"longitude":27.1287,"line":"M1"},
+		{"id":"bad-trip","latitude":38.4189,"longitude":27.1287,"line":"M1","tripId":"gone"},
+		{"id":"wrong-route","latitude":38.4189,"longitude":27.1287,"line":"M2","tripId":"T1"},
+		{"id":"off-duty","latitude":38.4189,"longitude":27.1287,"tripId":"T1","serviceStatus":"outOfService"},
+		{"id":"bad-status","latitude":38.4189,"longitude":27.1287,"tripId":"T1","serviceStatus":"typo"},
+		{"id":"far-away","latitude":39.0,"longitude":27.0,"line":"M1","tripId":"T1","serviceStatus":"inService","startDate":"20261125","startTime":"09:10:00"}
+	]}`)
+	var res vehicleResult
+	if push.Code != http.StatusOK || json.Unmarshal(push.Body.Bytes(), &res) != nil || res.Accepted != 6 || res.MatchedTrips != 0 {
+		t.Fatalf("unmatched push: %d %s", push.Code, push.Body)
+	}
+	for _, suffix := range []string{"", "/vehicle-positions"} {
+		rec := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt"+suffix, "harita.test", nil, "")
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", suffix, rec.Code)
+		}
+		for _, id := range []string{"no-trip", "bad-trip", "wrong-route", "far-away", "off-duty", "bad-status"} {
+			if !strings.Contains(body, "tl-vp-"+id) || strings.Contains(body, "tl-tu-"+id) {
+				t.Errorf("%s: unexpected entities for %s", suffix, id)
+			}
+		}
+		for _, leaked := range []string{"T1", "T2", "S1", "S2", "R1", "R2"} {
+			if strings.Contains(body, leaked) {
+				t.Errorf("%s: leaked unmatched %q", suffix, leaked)
+			}
+		}
+	}
+	tu := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/trip-updates", "harita.test", nil, "")
+	if tu.Code != http.StatusOK || tu.Body.Len() == 0 || tu.Body.Bytes()[0] != 0x0A ||
+		strings.Contains(tu.Body.String(), "tl-tu-") || strings.Contains(tu.Body.String(), "tl-vp-") {
+		t.Fatalf("trip-updates should be empty for unmatched vehicles: %d %q", tu.Code, tu.Body.String())
+	}
+
+	// Mixing an explicit valid tripId publishes TripUpdate only for that vehicle.
+	mixed := f.do(http.MethodPost, pushPath, "", header, `{"vehicles":[
+		{"id":"no-trip","latitude":38.4189,"longitude":27.1287,"line":"M1"},
+		{"id":"bad-trip","latitude":38.4189,"longitude":27.1287,"line":"M1","tripId":"gone"},
+		{"id":"valid-trip","latitude":38.4189,"longitude":27.1287,"line":"M1","tripId":"T1","serviceStatus":"inService","startDate":"20261125","startTime":"09:10:00"}
+	]}`)
+	if mixed.Code != http.StatusOK || json.Unmarshal(mixed.Body.Bytes(), &res) != nil || res.Accepted != 3 || res.MatchedTrips != 1 {
+		t.Fatalf("mixed push: %d %s", mixed.Code, mixed.Body)
+	}
+	vp := f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/vehicle-positions", "harita.test", nil, "").Body.String()
+	for _, want := range []string{"tl-vp-no-trip", "tl-vp-bad-trip", "tl-vp-valid-trip"} {
+		if !strings.Contains(vp, want) {
+			t.Errorf("vehicle-positions lacks %q", want)
+		}
+	}
+	if strings.Contains(vp, "tl-tu-") {
+		t.Errorf("vehicle-positions leaked a trip update")
+	}
+	tu = f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/trip-updates", "harita.test", nil, "")
+	tuBody := tu.Body.String()
+	if tu.Code != http.StatusOK || !strings.Contains(tuBody, "tl-tu-valid-trip") || !strings.Contains(tuBody, "T1") {
+		t.Fatalf("trip-updates lacks valid-trip: %d %q", tu.Code, tuBody)
+	}
+	for _, forbidden := range []string{"tl-vp-", "tl-tu-no-trip", "tl-tu-bad-trip", "tl-tu-wrong-route", "tl-tu-far-away"} {
+		if strings.Contains(tuBody, forbidden) {
+			t.Errorf("trip-updates leaked %q", forbidden)
+		}
+	}
+
+	// A follow-up report for the same vehicle without tripId clears its published trip and TripUpdate.
+	f.clock = f.clock.Add(time.Minute)
+	clear := f.do(http.MethodPost, pushPath, "", header, `{"vehicles":[
+		{"id":"valid-trip","latitude":38.4350,"longitude":27.1686,"line":"M1"}
+	]}`)
+	if clear.Code != http.StatusOK || json.Unmarshal(clear.Body.Bytes(), &res) != nil || res.Accepted != 1 || res.MatchedTrips != 0 {
+		t.Fatalf("follow-up push: %d %s", clear.Code, clear.Body)
+	}
+	vp = f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/vehicle-positions", "harita.test", nil, "").Body.String()
+	if !strings.Contains(vp, "tl-vp-valid-trip") {
+		t.Fatalf("follow-up dropped position")
+	}
+	tuBody = f.do(http.MethodGet, "/feeds/"+f.bus.ID+"/gtfs-rt/trip-updates", "harita.test", nil, "").Body.String()
+	if strings.Contains(tuBody, "tl-tu-valid-trip") || strings.Contains(tuBody, "T1") {
+		t.Fatalf("follow-up kept old trip update: %q", tuBody)
 	}
 }
 

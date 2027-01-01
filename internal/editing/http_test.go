@@ -417,7 +417,7 @@ func TestPanelVehiclesSnapshot(t *testing.T) {
 	zero, speed := float32(0), float32(36)
 	store.Upsert(h.feedA, h.feeds.upstream[h.feedA], []realtime.VehicleReport{
 		{ID: "B", Latitude: 41, Longitude: 29},
-		{ID: "A", Latitude: 39.9, Longitude: 32.8, Bearing: &zero, SpeedKmh: &speed},
+		{ID: "A", Latitude: 39.9, Longitude: 32.8, Bearing: &zero, SpeedKmh: &speed, TripID: "T1"},
 		{ID: "C", Latitude: 41, Longitude: 29, Line: "R1", SpeedKmh: &zero},
 	})
 	store.Upsert(h.feedB, "", []realtime.VehicleReport{{ID: "other"}})

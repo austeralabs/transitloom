@@ -178,7 +178,7 @@ func (m *Module) realtimeMessage(w http.ResponseWriter, r *http.Request) ([]byte
 		return nil, false
 	}
 	local := realtimeAlerts(alerts)
-	vehicles := m.vehicles.Active(feed.ID)
+	vehicles := m.vehicles.ForSchedule(feed.ID, active.Path)
 
 	if feed.RealtimeURL == nil {
 		// Always return a valid GTFS-RT FeedMessage (even with zero entities), so consumers never treat quiet periods as 404 errors.
@@ -209,15 +209,17 @@ func (m *Module) gtfsRealtimeOnly(kind realtime.Kind) http.HandlerFunc {
 }
 
 type vehicleInput struct {
-	ID         string     `json:"id"`
-	Latitude   *float64   `json:"latitude"`
-	Longitude  *float64   `json:"longitude"`
-	Line       string     `json:"line"`
-	TripID     string     `json:"tripId"`
-	Bearing    *float32   `json:"bearing"`
-	SpeedKmh   *float32   `json:"speedKmh"`
-	RecordedAt *time.Time `json:"recordedAt"`
-	Timestamp  *time.Time `json:"timestamp"` // Earlier documentation used this name.
+	realtime.GPSContext
+	ID            string     `json:"id"`
+	Latitude      *float64   `json:"latitude"`
+	Longitude     *float64   `json:"longitude"`
+	Line          string     `json:"line"`
+	TripID        string     `json:"tripId"`
+	ServiceStatus string     `json:"serviceStatus"`
+	Bearing       *float32   `json:"bearing"`
+	SpeedKmh      *float32   `json:"speedKmh"`
+	RecordedAt    *time.Time `json:"recordedAt"`
+	Timestamp     *time.Time `json:"timestamp"` // Earlier documentation used this name.
 }
 
 type vehicleResult struct {
@@ -263,8 +265,9 @@ func (m *Module) pushVehicles(w http.ResponseWriter, r *http.Request) {
 			v.RecordedAt = v.Timestamp
 		}
 		reports = append(reports, realtime.VehicleReport{
-			ID: v.ID, Latitude: *v.Latitude, Longitude: *v.Longitude, Line: v.Line, TripID: v.TripID,
-			Bearing: v.Bearing, SpeedKmh: v.SpeedKmh, RecordedAt: v.RecordedAt,
+			GPSContext: v.GPSContext,
+			ID:         v.ID, Latitude: *v.Latitude, Longitude: *v.Longitude, Line: v.Line, TripID: v.TripID,
+			Bearing: v.Bearing, SpeedKmh: v.SpeedKmh, RecordedAt: v.RecordedAt, ServiceStatus: v.ServiceStatus,
 		})
 	}
 

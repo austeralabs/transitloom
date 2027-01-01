@@ -49,8 +49,77 @@ type Store struct {
 	matching chan struct{}
 
 	mu        sync.Mutex
-	feeds     map[string]map[string]Vehicle
+	feeds     map[string]map[string]gpsPosition
 	schedules map[string]*cachedSchedule
+}
+
+// Each release has immutable zip paths. Different vehicles can still be
+// reporting against different releases during a switch.
+type gpsPosition struct {
+	Vehicle
+	schedulePath  string
+	confirmedTrip string
+	confirmedAt   time.Time
+	pendingTrip   string
+	observedTrip  string
+	contested     bool
+	priorTrip     string
+	priorAt       time.Time
+}
+
+type obsKey struct {
+	id string
+	at time.Time
+}
+
+// Never publish an old assignment in place of a conflicting one. Remember it
+// privately so that a retry, a missing ID, a third ID or a simultaneous
+// conflict at the same timestamp cannot restore a trip or confirm a switch.
+func (prev gpsPosition) next(v Vehicle, path string, batchContested bool) gpsPosition {
+	sameTime := prev.ID != "" && prev.schedulePath == path && v.Timestamp.Equal(prev.Timestamp)
+	priorTrip, priorAt := prev.confirmedTrip, prev.confirmedAt
+	if sameTime {
+		priorTrip, priorAt = prev.priorTrip, prev.priorAt
+	} else if prev.schedulePath != path {
+		priorTrip, priorAt = "", time.Time{}
+	}
+	// An unverified or off-duty observation also contradicts a match.
+	contested := batchContested || (sameTime && (prev.contested || v.TripID != prev.observedTrip))
+	if contested {
+		return gpsPosition{
+			Vehicle:       positionOnly(v),
+			schedulePath:  path,
+			confirmedTrip: priorTrip,
+			confirmedAt:   priorAt,
+			contested:     true,
+			priorTrip:     priorTrip,
+			priorAt:       priorAt,
+		}
+	}
+	next := gpsPosition{
+		Vehicle:      v,
+		schedulePath: path,
+		observedTrip: v.TripID,
+		priorTrip:    priorTrip,
+		priorAt:      priorAt,
+	}
+	recent := prev.schedulePath == path && prev.confirmedTrip != "" && v.Timestamp.Sub(prev.confirmedAt) <= continuityGap
+	confirmedSwitch := v.TripID != "" && v.TripID == prev.pendingTrip && v.Timestamp.After(prev.Timestamp)
+	if recent && v.TripID != prev.confirmedTrip && !confirmedSwitch {
+		next.confirmedTrip, next.confirmedAt = prev.confirmedTrip, prev.confirmedAt
+		next.pendingTrip = v.TripID
+		if v.TripID != "" {
+			next.Vehicle = positionOnly(v)
+		}
+	} else if v.TripID != "" {
+		next.confirmedTrip, next.confirmedAt = v.TripID, v.Timestamp
+	}
+	return next
+}
+
+func positionOnly(v Vehicle) Vehicle {
+	return Vehicle{ID: v.ID, Latitude: v.Latitude, Longitude: v.Longitude, Timestamp: v.Timestamp,
+		Bearing: v.Bearing, SpeedMetersPerSecond: v.SpeedMetersPerSecond}
 }
 
 type cachedSchedule struct {
@@ -63,7 +132,7 @@ func NewStore(now func() time.Time) *Store {
 	return &Store{
 		now:       now,
 		matching:  make(chan struct{}, min(4, runtime.GOMAXPROCS(0))),
-		feeds:     map[string]map[string]Vehicle{},
+		feeds:     map[string]map[string]gpsPosition{},
 		schedules: map[string]*cachedSchedule{},
 	}
 }
@@ -128,9 +197,25 @@ func (s *Store) prepare(ctx context.Context, zipPath string, reports []VehicleRe
 
 // Upsert stores the valid reports of a feed, returning how many were stored and how many matched a trip.
 func (s *Store) Upsert(feedID, zipPath string, reports []VehicleReport) (accepted, matched int) {
-	positions, err := s.Prepare(context.Background(), zipPath, reports, s.now())
+	positions, err := s.prepare(context.Background(), zipPath, reports, s.now(), (*batchMatcher).matchPublic)
 	if err != nil {
 		return 0, 0
+	}
+
+	var contested map[obsKey]bool
+	if len(positions) > 1 {
+		seen := make(map[obsKey]string, len(positions))
+		for _, v := range positions {
+			k := obsKey{v.ID, v.Timestamp.UTC().Round(0)}
+			if first, ok := seen[k]; !ok {
+				seen[k] = v.TripID
+			} else if first != v.TripID {
+				if contested == nil {
+					contested = map[obsKey]bool{}
+				}
+				contested[k] = true
+			}
+		}
 	}
 
 	// A newer report may have arrived while this batch was being matched.
@@ -139,7 +224,7 @@ func (s *Store) Upsert(feedID, zipPath string, reports []VehicleReport) (accepte
 	now := s.now()
 	m := s.feeds[feedID]
 	if m == nil {
-		m = map[string]Vehicle{}
+		m = map[string]gpsPosition{}
 		s.feeds[feedID] = m
 	}
 	prune(m, now)
@@ -147,16 +232,14 @@ func (s *Store) Upsert(feedID, zipPath string, reports []VehicleReport) (accepte
 		if now.Sub(v.Timestamp) > StaleAfter || v.Timestamp.Sub(now) > MaxFutureSkew {
 			continue
 		}
-		if previous, exists := m[v.ID]; exists {
-			if v.Timestamp.Before(previous.Timestamp) {
-				continue
-			}
-		} else if len(m) >= MaxVehiclesPerFeed {
+		previous, exists := m[v.ID]
+		if exists && v.Timestamp.Before(previous.Timestamp) || !exists && len(m) >= MaxVehiclesPerFeed {
 			continue
 		}
-		m[v.ID] = v
+		pos := previous.next(v, zipPath, contested[obsKey{v.ID, v.Timestamp.UTC().Round(0)}])
+		m[v.ID] = pos
 		accepted++
-		if v.TripID != "" {
+		if pos.TripID != "" {
 			matched++
 		}
 	}
@@ -171,13 +254,28 @@ func (s *Store) Active(feedID string) []Vehicle {
 
 // Snapshot returns the time used to expire reports and the remaining positions sorted by vehicle ID.
 func (s *Store) Snapshot(feedID string) (time.Time, []Vehicle) {
+	return s.snapshot(feedID, nil)
+}
+
+// ForSchedule returns passenger positions. Only verified trips on the active
+// release may supply a TripDescriptor, stops or delays, even for a known line.
+func (s *Store) ForSchedule(feedID, path string) []Vehicle {
+	_, positions := s.snapshot(feedID, &path)
+	return positions
+}
+
+func (s *Store) snapshot(feedID string, path *string) (time.Time, []Vehicle) {
 	s.mu.Lock()
 	now := s.now()
 	m := s.feeds[feedID]
 	prune(m, now)
 
 	out := make([]Vehicle, 0, len(m))
-	for _, v := range m {
+	for _, pos := range m {
+		v := pos.Vehicle
+		if path != nil && (*path != pos.schedulePath || v.TripID == "") {
+			v = positionOnly(v)
+		}
 		out = append(out, v)
 	}
 	s.mu.Unlock()
@@ -199,7 +297,7 @@ func (s *Store) Counts(feedID string) (active, matched int) {
 	return len(m), matched
 }
 
-func prune(m map[string]Vehicle, now time.Time) {
+func prune(m map[string]gpsPosition, now time.Time) {
 	for id, v := range m {
 		if now.Sub(v.Timestamp) > StaleAfter {
 			delete(m, id)
@@ -253,6 +351,7 @@ type schedule struct {
 	stopNames         map[string]string
 	routesByShortName map[string][]string // keyed by lower-case short name
 	trips             []*trip
+	byRoute           map[string][]*trip
 	tripsByID         map[string]*trip
 	calendars         []calendar
 	exceptions        map[int][]exception // keyed by yyyymmdd
@@ -269,9 +368,10 @@ type stopTime struct {
 type coord struct{ lat, lon float64 }
 
 type trip struct {
-	id, routeID, serviceID string
-	first, last            int
-	stops                  []stopTime
+	id, routeID, serviceID, direction string
+	first, last                       int
+	stops                             []stopTime
+	multipleDepartures                bool // A trip ID alone cannot identify this departure.
 }
 
 type calendar struct {
@@ -296,6 +396,7 @@ func loadSchedule(path string) (*schedule, error) {
 	z := &zr.Reader
 
 	s := &schedule{
+		byRoute:     map[string][]*trip{},
 		routeLabels: map[string]string{}, stopNames: map[string]string{},
 		routesByShortName: map[string][]string{}, tripsByID: map[string]*trip{}, exceptions: map[int][]exception{},
 	}
@@ -376,7 +477,7 @@ func loadSchedule(path string) (*schedule, error) {
 		ordered := byTrip[id]
 		slices.SortStableFunc(ordered, func(a, b stopTime) int { return cmp.Compare(a.sequence, b.sequence) })
 
-		t := &trip{id: id, routeID: r["route_id"], serviceID: r["service_id"], last: secondsPerDay, stops: ordered}
+		t := &trip{id: id, direction: r["direction_id"], routeID: r["route_id"], serviceID: r["service_id"], last: secondsPerDay, stops: ordered}
 		var timed []stopTime
 		for _, st := range ordered {
 			if st.scheduled >= 0 {
@@ -387,8 +488,19 @@ func loadSchedule(path string) (*schedule, error) {
 			t.first = timed[0].scheduled
 			t.last = timed[len(timed)-1].scheduled
 		}
+		t.multipleDepartures = s.tripsByID[id] != nil
 		s.trips = append(s.trips, t)
+		s.byRoute[t.routeID] = append(s.byRoute[t.routeID], t)
 		s.tripsByID[id] = t
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// A frequency template is not an individual scheduled departure.
+	if err := gtfs.Rows(z, "frequencies.txt", func(r map[string]string) error {
+		if t := s.tripsByID[r["trip_id"]]; t != nil {
+			t.multipleDepartures = true
+		}
 		return nil
 	}); err != nil {
 		return nil, err
@@ -572,7 +684,46 @@ func (s *batchMatcher) scanTrips(v *Vehicle, routes []string, reported *trip, al
 	}
 }
 
-// GPS keeps the agency's explicit trip even when a delay cannot be estimated.
+// matchPublic publishes trip, stop and delay only for an explicit trip ID in the same report that passes
+// active GTFS, route, service-day/window, stop proximity and ambiguity checks. It never guesses a trip.
+func (s *batchMatcher) matchPublic(v *Vehicle, r VehicleReport) {
+	switch r.ServiceStatus {
+	case "", InService, ServiceUnknown:
+	default:
+		return
+	}
+	if s.schedule == nil {
+		return
+	}
+	line := strings.TrimSpace(r.Line)
+	routes := s.routesForLine(line)
+	if line != "" && len(routes) == 0 {
+		return
+	}
+	if len(routes) == 1 {
+		v.RouteID, v.RouteLabel = routes[0], s.routeLabels[routes[0]]
+	}
+	id := strings.TrimSpace(r.TripID)
+	if id == "" {
+		return
+	}
+	reported := s.tripsByID[id]
+	if reported == nil || reported.multipleDepartures {
+		return
+	}
+	chosen, reason := s.firstObservation(v, routes, reported)
+	if reason != "" {
+		return
+	}
+	// A long trip may be active while the vehicle is nowhere near the
+	// scheduled part of its route.
+	if delay := chosen.lateness(v); delay < -earlyWindow || delay > lateWindow {
+		return
+	}
+	s.assignPublic(v, r.GPSContext, chosen)
+}
+
+// Legacy matcher kept for Prepare and pilot comparisons.
 func (s *batchMatcher) match(v *Vehicle, r VehicleReport) {
 	if s.schedule == nil {
 		return

@@ -230,6 +230,88 @@ func TestOnlyKeepsOneKindOfASharedEntityAndRefusesOtherBytes(t *testing.T) {
 	}
 }
 
+func TestFeedMessageAndOnlyOmitUnmatchedTripData(t *testing.T) {
+	store, _, path := newTestStore(t)
+	accepted, matched := store.Upsert("feed", path, []VehicleReport{
+		report("no-trip", 38.4189, 27.1287),
+		tripReport("bad-trip", "unknown", 38.4189, 27.1287),
+		tripReport("good-trip", "T1", 38.4189, 27.1287),
+	})
+	if accepted != 3 || matched != 1 {
+		t.Fatalf("accepted %d matched %d, want 3 and 1", accepted, matched)
+	}
+
+	raw := WriteFeedMessage(t0, nil, store.ForSchedule("feed", path))
+	entities := findAll(decode(t, raw), 2)
+	if len(entities) != 4 {
+		t.Fatalf("entities %d, want 3 positions and 1 trip update", len(entities))
+	}
+
+	byID := map[string][]field{}
+	for _, e := range entities {
+		fs := decode(t, e.b)
+		byID[text(t, fs, 1)] = fs
+	}
+	for _, id := range []string{"no-trip", "bad-trip"} {
+		if _, exists := byID["tl-tu-"+id]; exists {
+			t.Fatalf("unexpected trip update for %s", id)
+		}
+		vpEntity, exists := byID["tl-vp-"+id]
+		if !exists {
+			t.Fatalf("missing vehicle position for %s", id)
+		}
+		vp := decode(t, find(t, vpEntity, 4).b)
+		if len(findAll(vp, 1)) != 0 {
+			t.Fatalf("%s leaked a trip descriptor: %+v", id, vp)
+		}
+		if len(findAll(vp, 3)) != 0 || len(findAll(vp, 7)) != 0 {
+			t.Fatalf("%s leaked stop fields: %+v", id, vp)
+		}
+	}
+
+	goodVP := decode(t, find(t, byID["tl-vp-good-trip"], 4).b)
+	goodTrip := decode(t, find(t, goodVP, 1).b)
+	if text(t, goodTrip, 1) != "T1" || find(t, goodVP, 3).v != 1 || text(t, goodVP, 7) != "S1" {
+		t.Fatalf("good-trip vehicle position: %+v", goodVP)
+	}
+	if _, exists := byID["tl-tu-good-trip"]; !exists {
+		t.Fatal("missing trip update for good-trip")
+	}
+
+	onlyVP, ok := Only(raw, VehiclePositions)
+	if !ok || len(findAll(decode(t, onlyVP), 2)) != 3 {
+		t.Fatalf("Only(VehiclePositions): ok=%v entities=%d", ok, len(findAll(decode(t, onlyVP), 2)))
+	}
+	onlyTU, ok := Only(raw, TripUpdates)
+	if !ok {
+		t.Fatal("Only(TripUpdates) failed")
+	}
+	tuEntities := findAll(decode(t, onlyTU), 2)
+	if len(tuEntities) != 1 || text(t, decode(t, tuEntities[0].b), 1) != "tl-tu-good-trip" {
+		t.Fatalf("Only(TripUpdates) unexpected entities: %d", len(tuEntities))
+	}
+
+	// A feed with only unmatched vehicles emits positions without trip updates.
+	unmatchedOnly := NewStore(func() time.Time { return t0 })
+	unmatchedOnly.Upsert("feed", path, []VehicleReport{
+		{ID: "plain", Latitude: 38.4189, Longitude: 27.1287},
+		tripReport("bad", "unknown", 38.4189, 27.1287),
+	})
+	rawUnmatched := WriteFeedMessage(t0, nil, unmatchedOnly.ForSchedule("feed", path))
+	tuEmpty, ok := Only(rawUnmatched, TripUpdates)
+	if !ok || len(findAll(decode(t, tuEmpty), 2)) != 0 {
+		t.Fatalf("unmatched feed produced trip updates: ok=%v", ok)
+	}
+	vpOnly, ok := Only(rawUnmatched, VehiclePositions)
+	if !ok || len(findAll(decode(t, vpOnly), 2)) != 2 {
+		t.Fatalf("unmatched feed lost vehicle positions: ok=%v", ok)
+	}
+	plainVP := decode(t, find(t, decode(t, findAll(decode(t, vpOnly), 2)[1].b), 4).b)
+	if len(findAll(plainVP, 1)) != 0 || len(findAll(plainVP, 3)) != 0 || len(findAll(plainVP, 7)) != 0 {
+		t.Fatalf("plain vehicle leaked trip or stop fields: %+v", plainVP)
+	}
+}
+
 func equal(a, b []uint64) bool {
 	if len(a) != len(b) {
 		return false
@@ -240,4 +322,16 @@ func equal(a, b []uint64) bool {
 		}
 	}
 	return true
+}
+
+func TestGPSZeroStopSequenceSurvivesPublication(t *testing.T) {
+	v := Vehicle{ID: "bus", TripID: "scheduled", CurrentStopID: "first", CurrentStopSequence: 0, CurrentStatus: "STOPPED_AT"}
+	pos := decode(t, encodeVehiclePosition(v))
+	if find(t, pos, 3).v != 0 || find(t, pos, 4).v != 1 {
+		t.Fatal("missing sequence zero or stopped status")
+	}
+	pos = decode(t, encodeVehiclePosition(positionOnly(v)))
+	if len(findAll(pos, 3))+len(findAll(pos, 4))+len(findAll(pos, 7)) != 0 {
+		t.Fatal("invented stop on an unmatched position")
+	}
 }

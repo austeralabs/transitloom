@@ -391,8 +391,22 @@ Search by vehicle ID or filter by line and trip match. Select a vehicle in eithe
 The **Live data** tab also manages three sources for passengers. These work independently of the panel's fleet selection.
 
 - **Passenger alerts:** operators can publish immediate service alerts (delays, detours, suspended or modified service) for the whole agency, a line or a stop, with an optional end time. Alerts appear at once on `/v1/plan` legs and as GTFS-RT `Alert` entities on `/feeds/<feed id>/gtfs-rt` without rebuilding the routing engine.
-- **Vehicle GPS bridge (`POST /v1/realtime/<feed id>/vehicles`):** agencies without an existing GTFS-RT server can push raw vehicle coordinates (`id`, `latitude`, `longitude`, optional `line` or `tripId`, `bearing`, `speedKmh`, `recordedAt`) authenticated with `X-Vehicle-Key`, the feed's own vehicle key that an `admin` or the feed's editor creates on the **Live data** tab. The key is shown once; a new one replaces the old at once. The city's API key is not accepted, so API customers can read routes but never write positions. Transitloom matches each vehicle to an active scheduled trip in the published GTFS, estimates stop-time delays and serves standard GTFS-RT v2.0 `VehiclePosition` and `TripUpdate` entities for 5 minutes after recording. Send `recordedAt` as an RFC 3339 string (for example `2026-11-25T06:12:00Z`). If omitted, the server uses `timestamp` in the same format or, if neither is supplied, the receipt time. Reports more than 5 minutes old, more than 2 minutes ahead of the server, or older than the vehicle’s current position are ignored.
+- **Vehicle GPS bridge** lets agencies without a GTFS-RT server push raw positions to `POST /v1/realtime/<feed id>/vehicles`. Authenticate with `X-Vehicle-Key`. An administrator or the feed's editor creates the key on the **Live data** tab. Transitloom shows it once and replaces the old key immediately. The city's API key cannot write positions.
 - **External GTFS-RT address:** a feed can also point to an upstream GTFS-RT URL, read by the routing engine at publish time (publish from the panel to apply a URL change to the engine at once). Trip IDs in the upstream feed must match the published GTFS. When an upstream URL is unreachable, the engine falls back to scheduled times until it answers again; treat engine logs as secret if the URL carries an access key.
+
+### Sending GPS positions
+
+Send `id`, `latitude` and `longitude` for each vehicle in the `vehicles` array. Optional fields include `line`, `tripId`, `serviceStatus`, `bearing`, `speedKmh` and `recordedAt`. Use an RFC 3339 measurement time such as `2026-11-25T06:12:00Z`. If omitted, the server uses `timestamp` in the same format or the receipt time. Reports more than five minutes old, more than two minutes ahead of the server, or older than the vehicle’s current position are ignored.
+
+The response counts stored reports in `accepted` and assigned trips in `matchedTrips`. Each current position appears as a GTFS-RT 2.0 `VehiclePosition` for up to five minutes after recording.
+
+- Include the current GTFS `tripId` with every position. **When the route runs more than once on that service day**, include the independently recorded dispatch date `startDate` (YYYYMMDD) and scheduled first departure `startTime` (HH:MM:SS, including times after 24:00:00). Older devices that omit these fields now supply positions only on such routes. Looking up the time from the reported ID would defeat the cross-check.
+- Supply `directionId` (0 or 1) to distinguish departures at the same time in opposite directions. Unresolved ties, duplicate trip IDs, frequency templates and schedule relationships other than `SCHEDULED` suppress the assignment. All supplied fields must agree with the active schedule.
+- To report progress, send `stopId`, `currentStopSequence` (zero is valid) and `currentStatus` (`STOPPED_AT`, `IN_TRANSIT_TO` or `INCOMING_AT`). A vehicle in transit can be closer to the previous stop. The reported stop must match the nearest visit or, while moving, the next visit. A stopped report must be within 250 metres of that stop.
+- Two contradictory observations for the same vehicle at the same instant suppress the trip until a new measurement. When a confirmed ID changes within two minutes, a newer measurement must repeat the new ID. Send `recordedAt` so retries retain their original time.
+- Unverified positions carry no trip, stop or delay. A device supplying a consistently wrong ID and matching dispatch information can still misidentify a trip. Omit the ID if the device cannot verify it. Set `serviceStatus` to `outOfService` for off-duty vehicles. Unrecognized values also suppress the trip. An omitted status, `unknown` or `inService` allows the usual checks.
+
+See the [GPS field replay](docs/gps-field-replay.md) for the recorded sample, comparison method and offline test.
 
 ### Managing an agency vehicle API
 
@@ -458,7 +472,7 @@ A reported trip ID must fit the line, local service day, trip window and distanc
 
 Send `tripId` whenever possible. From positions alone, a bus running a whole headway late looks exactly like the next bus on time, and an off-duty bus on the route looks like one in service. The server estimates the wrong trip in both cases. It marks these as `inferred`, never as confirmed. A plausible but wrong `tripId` cannot be detected either.
 
-The GPS push endpoint keeps its own matching and does not use `serviceStatus`.
+The [GPS push endpoint](#sending-gps-positions) requires an explicit trip ID for each assignment.
 
 ### Agency API credentials
 
@@ -565,7 +579,7 @@ To run the optional vehicle API pilot, use the same test database. It creates a 
 TRANSITLOOM_TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:5434/postgres go test -tags pilot -count=1 -v -run '^TestPilot' ./internal/vehiclepull
 ```
 
-The load test runs 30 paired pulls per case with the wait between pulls removed. It times local HTTP responses for five concurrent panel readers after each pull. The disconnect test runs on real timers for about 45 seconds. The longer outage and 30-minute freshness tests use a virtual clock. Read the accuracy counts in the verbose output before choosing a feed. `TestPilotFleetComparison` replays the same journeys through the GPS matcher and the agency API matcher. `TestPilotFleetSweep` repeats them for other headways and delays. Buses close to a whole headway late, undeclared off-duty vehicles and plausible but wrong trip IDs still produce incorrect matches.
+The load test runs 30 paired pulls per case with the wait between pulls removed. It times local HTTP responses for five concurrent panel readers after each pull. The disconnect test runs on real timers for about 45 seconds. The longer outage and 30-minute freshness tests use a virtual clock. Read the accuracy counts in the verbose output before choosing a feed. `TestPilotFleetComparison` replays the same journeys through the original stateless matcher and the private agency API matcher. `TestPilotFleetSweep` repeats them for other headways and delays. Both matchers can infer incorrect trips for delayed or off-duty buses. To test the public GPS bridge against known assignments, run `go test -tags pilot -run '^TestPilotGPSBridge$' -v ./internal/vehiclepull`. This replay counts incorrect assignments and positions without a trip separately.
 
 The web app's tests, lint and build:
 
