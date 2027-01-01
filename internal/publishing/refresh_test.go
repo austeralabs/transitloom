@@ -15,7 +15,7 @@ import (
 func (f *fixture) refreshWith(extraStop string) []RefreshResult {
 	f.t.Helper()
 	f.writeSource(extraStop)
-	return f.refresh(todayOf(time.Now()))
+	return f.refresh(today)
 }
 
 func (f *fixture) refresh(day time.Time) []RefreshResult {
@@ -81,7 +81,7 @@ func TestRollbackReturnsToTheExactPreviousDataAndHoldsIt(t *testing.T) {
 
 	// The nightly run must not put the bad data straight back.
 	f.resetCalls()
-	res = f.refresh(todayOf(time.Now()))
+	res = f.refresh(today)
 	if len(res) != 1 || res[0].Outcome != RefreshHeld || len(f.callLog()) != 0 {
 		t.Fatalf("refresh after rollback %+v calls %v", res, f.callLog())
 	}
@@ -96,7 +96,7 @@ func TestRollbackReturnsToTheExactPreviousDataAndHoldsIt(t *testing.T) {
 	if manual.Pinned || manual.Feeds[0].Sha256 == goodSha {
 		t.Fatalf("manual publish %+v", manual)
 	}
-	if res = f.refresh(todayOf(time.Now())); res[0].Outcome != RefreshUnchanged {
+	if res = f.refresh(today); res[0].Outcome != RefreshUnchanged {
 		t.Fatalf("after manual publish %+v", res)
 	}
 }
@@ -246,14 +246,14 @@ func TestRefreshWarnsWhenTheSourceTurnsBadAndWhenPublishingFails(t *testing.T) {
 	f.publishFromSource()
 	writeFile(t, f.source, "<!doctype html>", 0o644)
 
-	f.refresh(todayOf(time.Now()))
+	f.refresh(Today())
 	if !anyContains(f.alertMessages(t), "the source data was rejected") {
 		t.Fatalf("no rejection alert: %v", f.alertMessages(t))
 	}
 
 	f.writeSource(" s4,Yeni,38.43,27.13")
 	f.writeScript(1, f.engine.srv.URL)
-	res := f.refresh(todayOf(time.Now()))
+	res := f.refresh(today)
 	if len(res) != 1 || res[0].Outcome != RefreshPublishFailed || res[0].Detail != errImportFailed {
 		t.Fatalf("refresh %+v", res)
 	}
