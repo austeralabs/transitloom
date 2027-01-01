@@ -76,15 +76,16 @@ type obsKey struct {
 // privately so that a retry, a missing ID, a third ID or a simultaneous
 // conflict at the same timestamp cannot restore a trip or confirm a switch.
 func (prev gpsPosition) next(v Vehicle, path string, batchContested bool) gpsPosition {
-	sameTime := prev.ID != "" && prev.schedulePath == path && v.Timestamp.Equal(prev.Timestamp)
+	sameTime := prev.ID != "" && v.Timestamp.Equal(prev.Timestamp)
 	priorTrip, priorAt := prev.confirmedTrip, prev.confirmedAt
-	if sameTime {
+	if sameTime && prev.schedulePath == path {
 		priorTrip, priorAt = prev.priorTrip, prev.priorAt
 	} else if prev.schedulePath != path {
 		priorTrip, priorAt = "", time.Time{}
 	}
 	// An unverified or off-duty observation also contradicts a match.
-	contested := batchContested || (sameTime && (prev.contested || v.TripID != prev.observedTrip))
+	// Replaying a measurement under a new release is not fresh evidence.
+	contested := batchContested || (sameTime && (prev.schedulePath != path || prev.contested || v.TripID != prev.observedTrip))
 	if contested {
 		return gpsPosition{
 			Vehicle:       positionOnly(v),

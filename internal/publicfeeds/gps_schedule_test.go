@@ -6,16 +6,17 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGPSAssignmentsDoNotCrossScheduleChanges(t *testing.T) {
 	f := newFixture(t)
 	f.feeds.keys[f.bus.ID] = "bus-key"
-	push := func(trip string) {
+	push := func(trip string, matched bool) {
 		t.Helper()
 		body := `{"vehicles":[{"id":"bus","latitude":38.4189,"longitude":27.1287,"tripId":"` + trip + `"}]}`
 		res := f.do("POST", "/v1/realtime/"+f.bus.ID+"/vehicles", "", map[string]string{VehicleKeyHeader: "bus-key"}, body)
-		if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"matchedTrips":1`) {
+		if res.Code != http.StatusOK || strings.Contains(res.Body.String(), `"matchedTrips":1`) != matched {
 			t.Fatalf("push %s: %d %s", trip, res.Code, res.Body)
 		}
 	}
@@ -27,7 +28,7 @@ func TestGPSAssignmentsDoNotCrossScheduleChanges(t *testing.T) {
 		}
 		return res.Body.String()
 	}
-	push("T1")
+	push("T1", true)
 	if !strings.Contains(read(""), "tl-tu-bus") {
 		t.Fatal("missing trip update on original schedule")
 	}
@@ -49,7 +50,12 @@ func TestGPSAssignmentsDoNotCrossScheduleChanges(t *testing.T) {
 			t.Errorf("%s: lost GPS position", suffix)
 		}
 	}
-	push("T2")
+	push("T2", false)
+	if strings.Contains(read(""), "tl-tu-bus") {
+		t.Fatal("same timestamp resolved conflicting trips across releases")
+	}
+	f.clock = f.clock.Add(time.Second)
+	push("T2", true)
 	if !strings.Contains(read("/trip-updates"), "T2") {
 		t.Fatal("missing updated trip after a fresh measurement")
 	}

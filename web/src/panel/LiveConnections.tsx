@@ -69,7 +69,7 @@ function VehicleConnection({ api, feedId, onUnauthorized, hasKey, onChanged }: E
   return (
     <div className="connection-body">
       {dialog}
-      <p>{t('Send tripId with every position. For lines with multiple trips on the service day, also send startDate (YYYYMMDD) and the scheduled startTime (HH:MM:SS) from dispatch. Without a verified trip, only the position is shared.')}</p>
+      <p>{t('Send tripId with every position. If the line runs more than once that day or overlaps a trip from another service day, also send startDate (YYYYMMDD) and the scheduled startTime (HH:MM:SS) from dispatch. Without a verified trip, only the position is shared.')}</p>
       <label className="field">
         <span>{t('Vehicle push address')}</span>
         <input className="mono-input" value={`POST ${pushUrl}`} readOnly onFocus={(event) => event.target.select()} />
